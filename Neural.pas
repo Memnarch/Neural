@@ -60,10 +60,11 @@ type
   end;
 
   TLossFunc = function(const AExpected, ACalculated: TArray<Single>): Single;
+  TDerivativeFunc = function(const AExpected, ACalculated: TArray<Single>): TArray<Single>;
 
   TLoss = packed record
     Run: TLossFunc;
-    Derive: TLossFunc;
+    Derive: TDerivativeFunc;
     class function MSE: TLoss; static;
     class function BinaryCrossEntropy: TLoss; static;
   end;
@@ -142,6 +143,9 @@ end;
 
 { TLoss }
 
+const
+  EPSILON = 1e-7;
+
 function BCE(const AExpected, ACalculated: TArray<Single>): Single;
 var
   i, LLabel: Integer;
@@ -151,32 +155,32 @@ begin
   for i := Low(AExpected) to High(AExpected) do
   begin
     LLabel := Round(AExpected[i]);
-    LCalc := ACalculated[i];
-    if LLabel = 0 then
+    //avoid div by zero
+    LCalc := EnsureRange(ACalculated[i], EPSILON, 1.0 - EPSILON);
+    if LLabel = 1 then
       Result := Result + Ln(LCalc)
-    else if LCalc <> 1 then
+    else
       Result := Result + Ln(1-LCalc);
   end;
   Result := -(Result / Length(AExpected));
 end;
 
-function DerivedBCE(const AExpected, ACalculated: TArray<Single>): Single;
+function DerivedBCE(const AExpected, ACalculated: TArray<Single>): TArray<Single>;
 var
   i: Integer;
   LCalc: Single;
   LLabel: Integer;
 begin
-  Result := 0;
+  SetLength(Result, Length(AExpected));
   for i := Low(AExpected) to High(AExpected) do
   begin
-    LCalc := ACalculated[i];
+    LCalc := EnsureRange(ACalculated[i], EPSILON, 1.0 - EPSILON);
     LLabel := Round(AExpected[i]);
     if LLabel = 1 then
-      Result := Result + (1 / LCalc)
-    else if LCalc <> 1 then
-      Result := Result + (1 / (1 - LCalc));
+      Result[i] := (-1.0 / LCalc) / Length(AExpected)
+    else
+      Result[i] := (1 / (1 - LCalc)) / Length(AExpected);
   end;
-  Result := -(Result / Length(AExpected));
 end;
 
 class function TLoss.BinaryCrossEntropy: TLoss;
@@ -360,11 +364,11 @@ begin
               i, LCount: Integer;
               LLimit, LScale: Single;
             const
-              CMax = 1000;
+              CMax = 10000;
             begin
               Result := TNums.Create(AShape);
               LCount := Length(Result.Flat);
-              LLimit := Sqr(6 / LCount);
+              LLimit := Sqrt(6 / LCount);
               for i := Low(Result.Flat) to High(Result.Flat) do
               begin
                 LScale := System.Random(CMax) / CMax;

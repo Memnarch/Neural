@@ -22,12 +22,12 @@ type
     FInputCount: Integer;
     FLoss: TLoss;
     procedure CopyValues(var ATarget: TArray<Single>; const ASource: TArray<Single>);
-    procedure Backpropagade(const ALearningRate, APartialDerived: Single);
+    procedure Backpropagade(const ALearningRate: Single; const APartialDerived: TArray<Single>);
   public
     destructor Destroy; override;
     procedure Build(const AInput: TShape; const ALayers: TArray<TNeuralLayer>; const ALoss: TLoss);
     function FeedForward(const AValues: TArray<Single>): TArray<Single>;
-    procedure Train(const AData: TArray<TArray<Single>>; const AExpected: TArray<Single>; AEpochs: Integer = 1000; ALearningRate: Single = 0.01);
+    procedure Train(const AData: TArray<TArray<Single>>; const AExpected: TArray<TArray<Single>>; AEpochs: Integer = 1000; ALearningRate: Single = 0.01);
     property OnEpochProgression: TEpochProgression read FOnEpochProgression write FOnEpochProgression;
     property OnLayerDone: TOnLayerFinished read FOnLayerDone write FOnLayerDone;
     property Scheduler: IScheduler read FScheduler write FScheduler;
@@ -42,12 +42,12 @@ uses
 
 { TNeuralNetwork }
 
-procedure TNeuralNetwork.Backpropagade(const ALearningRate, APartialDerived: Single);
+procedure TNeuralNetwork.Backpropagade(const ALearningRate: Single; const APartialDerived: TArray<Single>);
 var
   i: Integer;
   LGradient: TArray<Single>;
 begin
-  LGradient := [APartialDerived];
+  LGradient := APartialDerived;
   for i := High(FLayers) downto Low(FLayers) do
     LGradient := FLayers[i].Backpropagade(LGradient, ALearningRate);
 end;
@@ -108,11 +108,11 @@ begin
 end;
 
 procedure TNeuralNetwork.Train(const AData: TArray<TArray<Single>>;
-  const AExpected: TArray<Single>; AEpochs: Integer = 1000; ALearningRate: Single = 0.01);
+  const AExpected: TArray<TArray<Single>>; AEpochs: Integer = 1000; ALearningRate: Single = 0.01);
 var
   i, k: Integer;
   LResults: TArray<Single>;
-  LPartialDerived: Single;
+  LPartialDerived: TArray<Single>;
   LUpdateSteps: Integer;
 begin
   LUpdateSteps := Max(1, AEpochs div 100);
@@ -122,7 +122,7 @@ begin
     begin
       LResults := FeedForward(AData[k]);
 
-      LPartialDerived := FLoss.Derive([AExpected[k]], [LResults[0]]);
+      LPartialDerived := FLoss.Derive(AExpected[k], LResults);
       Backpropagade(ALearningRate, LPartialDerived);
     end;
     if ((i mod LUpdateSteps) = 0) and Assigned(FOnEpochProgression) then
