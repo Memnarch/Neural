@@ -89,6 +89,7 @@ begin
       LFilter: TArray<TNums>;
       LKernel: PNums;
       LDKernel: TNums;
+      LDRef, LKernelRef, LGradientRef: PSingle;
       i, k, f: Integer;
     begin
       LDKernel := TNums.Create(FKernelSize + [FInputShape.Depth]);
@@ -96,15 +97,22 @@ begin
       begin
         LDKernel.FillZero;
         LFilter := FFilters[f];
-        for i := 0 to Pred(LGradients.Shape.Width) do
-          for k := 0 to Pred(LGradients.Shape.Height) do
-              DeriveKernel(i, k, Index, LGradients[i, k, Index], LFilter[Index], LDKernel, FLastInput, FLastBackpropagade);
+        for k := 0 to Pred(LGradients.Shape.Height) do
+        begin
+          LGradientRef := LGradients.Ref(0, k, Index);
+          for i := 0 to Pred(LGradients.Shape.Width) do
+              DeriveKernel(i, k, Index, LGradientRef[i], LFilter[Index], LDKernel, FLastInput, FLastBackpropagade);
+        end;
 
 
         LKernel := @LFilter[Index];
-        for i := 0 to Pred(LDKernel.Shape.Width) do
-          for k := 0 to Pred(LDKernel.Shape.Height) do
-              LKernel^[i, k] := LKernel^[i, k] - ALearningRate * LDKernel[i, k, Index];
+        for k := 0 to Pred(LDKernel.Shape.Height) do
+        begin
+          LDRef := LDKernel.Ref(0, k, Index);
+          LKernelRef := LKernel.Ref(0, k);
+          for i := 0 to Pred(LDKernel.Shape.Width) do
+              LKernelRef[i] := LKernelRef[i] - ALearningRate * LDRef[i];
+        end;
       end;
     end);
   Result := FLastBackpropagade.Flat;

@@ -3,6 +3,7 @@ unit Neural.Layers.Dense;
 interface
 
 uses
+  Windows,
   Neural,
   Neural.Layers;
 
@@ -28,18 +29,18 @@ type
 
 implementation
 
-uses
-  Windows;
-
 {$EXCESSPRECISION OFF}
+{$POINTERMATH ON}
 
 { TDenseLayer }
 
 function TDenseLayer.Backpropagade(const AGradients: TArray<Single>;
   const ALearningRate: Single): TArray<Single>;
 var
-  LResult: TArray<Single>;
-  i, k: Integer;
+  LTarget: TArray<Single>;
+  i, k, LRuns: Integer;
+const
+  CBatch = 32;
 begin
   FLastBackpropagade.FillZero;
   RunScheduled(Length(FWeights),
@@ -49,14 +50,32 @@ begin
       RunNodeBackwards(FLastOutput[Index], AGradients[Index], ALearningRate, FWeights[Index], FBiases[Index], FBackPropagationBuffer[Index]);
     end
   );
-  Result := FLastBackpropagade.Flat;
-  for k := Low(FBackPropagationBuffer) to High(FBackPropagationBuffer) do
-  begin
-    LResult := FBackPropagationBuffer[k].Flat;
-    for i := Low(LResult) to High(LResult) do
-      Result[i] := Result[i] + LResult[i];
-  end;
 
+  FLastBackpropagade.FillZero;
+  LTarget := FLastBackpropagade.Flat;
+  Result := LTarget;
+  LRuns := Length(LTarget) div CBatch;
+  if LRuns > 0 then
+    RunScheduled(LRuns,
+      procedure(Index: Integer)
+      var
+        k, i, LStart: Integer;
+        LRef, LTargetRef: System.PSingle;
+      begin
+        LStart := Index * CBatch;
+        LTargetRef := @LTarget[LStart];
+        for k := Low(FBackPropagationBuffer) to High(FBackPropagationBuffer) do
+        begin
+          LRef := FBackPropagationBuffer[k].Ref(LStart);
+          for i := 0 to Pred(CBatch) do
+            LTargetRef[i] := LTargetRef[i] + LRef[i];
+        end
+      end
+    );
+
+  for i := Length(LTarget) - (Length(LTarget) mod CBatch) to High(LTarget) do
+    for k := Low(FBackPropagationBuffer) to High(FBackPropagationBuffer) do
+      LTarget[i] := LTarget[i] + FBackPropagationBuffer[k][i];
 end;
 
 procedure TDenseLayer.Build;
