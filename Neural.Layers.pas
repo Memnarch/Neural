@@ -17,7 +17,7 @@ type
     FWeightInitializer: TInitializerFunc;
     procedure RunScheduled(Count: Integer; AProc: TScheduledProc);
   public
-    constructor Create(const AActivation: TActivation; const AWeightInitializer: TInitializerFunc); reintroduce;
+    constructor Create(const AActivation: TActivation; const AWeightInitializer: TInitializerFunc = nil); reintroduce;
     procedure Build; virtual; abstract;
     function FeedForward(const Input: TArray<Single>): TArray<Single>; virtual; abstract;
     function Backpropagade(const AGradients: TArray<Single>; const ALearningRate: Single): TArray<Single>; virtual; abstract;
