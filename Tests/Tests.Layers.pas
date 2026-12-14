@@ -71,6 +71,7 @@ begin
   begin
     LRun := LRuns[i];
     LLayer := BuildLayer(i, LRun);
+    if Assigned(LLayer) then
     try
       LLayer.InputShape := LRun.Input.Shape;
       LLayer.Build;
