@@ -8,6 +8,7 @@ uses
   Neural.Layers;
 
 type
+  PSingle = System.PSingle;
   TDenseLayer = class(TNeuralLayer)
   private
     FNeuronCount: Integer;

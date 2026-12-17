@@ -13,13 +13,12 @@ type
   private
     FKernelSize: TShape;
     FFilterCount: Integer;
-    FFilters: TArray<TArray<TFilter>>;
+    FFilters: TArray<TNums>;
     FLastInput: TNums;
     FLastOutput: TNums;
     FLastBackpropagade: TNums;
     procedure ApplyKernel(X, Y, Z: Integer; const Input, Target: PNums);
-    procedure ApplySingleKernel(X, Y, Index: Integer; const Input, Target: TNums);
-    procedure DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNums; const AKernel, AInput, ATargetGradients: TNums);
+    procedure DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; const AKernel, AInput, ATargetGradients: TNums);
     procedure RaiseInvalidShape;
   public
     constructor Create(AFilters: Integer; AKernelSize: TShape; const AActivation: TActivation; const AWeightInitializer: TInitializerFunc = nil); reintroduce;
@@ -43,15 +42,15 @@ procedure TConv2D.ApplyKernel(X, Y, Z: Integer; const Input, Target: PNums);
 var
   LVal: Single;
   i, k, f: Integer;
-  LKernels: TArray<TFilter>;
-  LKernel: TFilter;
+  LKernels: TNums;
+  LKernel: TNumView;
   LInputRef, LKernelRef: PSingle;
 begin
   LVal := 0;
   LKernels := FFilters[Z];
-  for f := 0 to High(LKernels) do
+  for f := 0 to Pred(LKernels.Shape.Depth) do
   begin
-    LKernel := LKernels[f];
+    LKernel := LKernels.Select(f);
     for k := 0 to Pred(FKernelSize.Height)  do
     begin
       LInputRef := Input.Ref(X, k+Y, f);
@@ -61,22 +60,6 @@ begin
     end;
   end;
   Target^[X, Y, Z] := FActivation.Run(LVal);
-end;
-
-procedure TConv2D.ApplySingleKernel(X, Y, Index: Integer; const Input, Target: TNums);
-var
-  LVals: TNums;
-  i, k, m: Integer;
-begin
-  LVals := TNums.Create([InputShape.Depth]);
-  for i := 0 to Pred(FKernelSize.Width) do
-  begin
-    for k := 0 to Pred(FKernelSize.Height) do
-      for m := 0 to Pred(FInputShape.Depth) do
-        LVals[m] := LVals[m] + (Input[i+X, k+Y, m] * FFilters[Index][m][i, k]);
-  end;
-  for m := 0 to Pred(LVals.Shape.Width) do
-    Target[X, Y, m] := LVals[m];
 end;
 
 function TConv2D.Backpropagade(const AGradients: TArray<Single>;
@@ -89,7 +72,7 @@ begin
   RunScheduled(FInputShape.Depth,
     procedure(Index: Integer)
     var
-      LFilter: TFilter;
+      LFilter: TNumView;
       LDKernel: TNums;
       LDRef, LKernelRef, LGradientRef: PSingle;
       i, k, f: Integer;
@@ -99,7 +82,7 @@ begin
       for f := 0 to High(FFilters) do
       begin
         LDKernel.FillZero;
-        LFilter := FFilters[f][Index];
+        LFilter := FFilters[f].Select(Index);
         for k := 0 to Pred(LGradients.Shape.Height) do
         begin
           LGradientRef := LGradients.Ref(0, k, f);
@@ -124,20 +107,14 @@ end;
 
 procedure TConv2D.Build;
 var
-  i, k: Integer;
-  LDepthScale: Single;
+  i: Integer;
 begin
   inherited;
   if Length(FKernelSize) <> 2 then
     RaiseInvalidShape;
   SetLength(FFilters, FFilterCount);
-  LDepthScale := 1.0 / Sqrt(FInputShape.Depth);
   for i := Low(FFilters) to High(FFilters) do
-  begin
-    SetLength(FFilters[i], FInputShape.Depth);
-    for k := 0 to Pred(FInputShape.Depth) do
-      FFilters[i][k] := FWeightInitializer(FKernelSize) * LDepthScale;
-  end;
+    FFilters[i] := FWeightInitializer(FKernelSize + [InputShape.Depth]);
   FOutputShape := Copy(FInputShape);
   FOutputShape[0] := FInputShape[0] - Pred(FKernelSize[0]);
   FOutputShape[1] := FInputShape[1] - Pred(FKernelSize[1]);
@@ -154,7 +131,7 @@ begin
   FKernelSize := AKernelSize;
 end;
 
-procedure TConv2D.DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNums; const AKernel, AInput, ATargetGradients: TNums);
+procedure TConv2D.DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; const AKernel, AInput, ATargetGradients: TNums);
 var
   i, k: Integer;
   LInputRef, LTargetRef, LOrigKernelRef, LKernelRef: PSingle;

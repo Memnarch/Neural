@@ -2,7 +2,12 @@ unit Neural;
 
 interface
 
+uses
+  Winapi.Windows;
+
 type
+  PSingle = System.PSingle;
+
   TShape = array of Integer;
 
   TShapeHelper = record helper for TShape
@@ -16,6 +21,16 @@ type
     property Height: Integer read GetHeight;
     property Depth: Integer read GetDepth;
     property Size: Integer read GetSize;
+  end;
+
+  TNumView = packed record
+  private
+    FData: PSingle;
+    FShape: TShape;
+  public
+    function Ref(X: Integer): PSingle; overload; inline;
+    function Ref(X, Y: Integer): PSingle; overload; inline;
+    function Ref(X, Y, Z: Integer): PSingle; overload; inline;
   end;
 
   TNums = packed record
@@ -35,6 +50,7 @@ type
     function Ref(X: Integer): PSingle; overload; inline;
     function Ref(X, Y: Integer): PSingle; overload; inline;
     function Ref(X, Y, Z: Integer): PSingle; overload; inline;
+    function Select(Index: Integer): TNumView;
     procedure FillZero; inline;
     class operator Multiply(const ALeft: TNums; const Value: Single): TNums; inline;
     class operator Divide(const ALeft: TNums; const Value: Single): TNums; inline;
@@ -48,6 +64,10 @@ type
   end;
 
   PNums = ^TNums;
+
+  TNumViewHelper = record helper for TNumView
+    function Materialize: TNums;
+  end;
 
   TActivationFunc = function(const Value: Single): Single;
 
@@ -313,6 +333,18 @@ begin
     SetLength(FData, LSize);
 end;
 
+function TNums.Select(Index: Integer): TNumView;
+var
+  LIndex, i: Integer;
+begin
+  LIndex := 1;
+  for i := Low(FShape) to High(FShape) - 1 do
+    LIndex := LIndex * FShape[i];
+  LIndex := LIndex * Index;
+  Result.FData := @FData[LIndex];
+  Result.FShape := Copy(FShape, 0, Length(FShape) - 1);
+end;
+
 procedure TNums.SetValue(X: Integer; const Value: Single);
 begin
   Assert(CheckBounds(FShape, X));
@@ -409,6 +441,39 @@ begin
               for i := Low(Result.Flat) to High(Result.Flat) do
                 Result.Flat[i] := (System.Random(CMax) / (CMax div 2) - 1) * LBase;
             end;
+end;
+
+{ TNumViewHelper }
+
+function TNumViewHelper.Materialize: TNums;
+var
+  LData: TArray<Single>;
+begin
+  SetLength(LData, FShape.GetSize());
+  CopyMemory(@LData[0], FData, Length(LData) * SizeOf(LData[0]));
+  Result := TNums.Create(FShape, LData);
+end;
+
+{ TNumView }
+
+{$PointerMath ON}
+
+function TNumView.Ref(X: Integer): PSingle;
+begin
+  Assert(CheckBounds(FShape, X));
+  Result := @FData[X];
+end;
+
+function TNumView.Ref(X, Y: Integer): PSingle;
+begin
+  Assert(CheckBounds(FShape, X, Y));
+  Result := @FData[FShape[0]*Y + X];
+end;
+
+function TNumView.Ref(X, Y, Z: Integer): PSingle;
+begin
+  Assert(CheckBounds(FShape, X, Y, Z));
+  Result := @FData[(FShape[0] * FShape[1] * Z)  + FShape[0]*Y + X];
 end;
 
 end.
