@@ -8,7 +8,7 @@ uses
   Neural.Scheduler;
 
 type
-  TEpochProgression = reference to procedure(ACurrentEpoche: Integer);
+  TEpochProgression = reference to procedure(ACurrentEpoche: Integer; const ALoss: Single);
   TOnLayerFinished = reference to procedure(Index: Integer; ALayer: TNeuralLayer; const AOutput: TArray<Single>);
 
   TNeuralNetwork = class
@@ -31,6 +31,7 @@ type
     property OnEpochProgression: TEpochProgression read FOnEpochProgression write FOnEpochProgression;
     property OnLayerDone: TOnLayerFinished read FOnLayerDone write FOnLayerDone;
     property Scheduler: IScheduler read FScheduler write FScheduler;
+    property Loss: TLoss read FLoss;
   end;
 
 implementation
@@ -38,7 +39,8 @@ implementation
 {$ExcessPrecision OFF}
 
 uses
-  System.Math;
+  System.Math,
+  Spring.Collections;
 
 { TNeuralNetwork }
 
@@ -110,23 +112,34 @@ end;
 procedure TNeuralNetwork.Train(const AData: TArray<TArray<Single>>;
   const AExpected: TArray<TArray<Single>>; AEpochs: Integer = 1000; ALearningRate: Single = 0.01);
 var
-  i, k: Integer;
+  i, k, LIndex: Integer;
   LResults: TArray<Single>;
   LPartialDerived: TArray<Single>;
+  LLoss: Single;
   LUpdateSteps: Integer;
+  LIndices: IList<Integer>;
+  LRandom: IEnumerable<Integer>;
 begin
   LUpdateSteps := Max(1, AEpochs div 100);
+  LIndices := TCollections.CreateList<Integer>;
+  for i := Low(AData) to High(AData) do
+    LIndices.Add(i);
+
   for i := 1 to AEpochs do
   begin
+    LLoss := 0;
+    LRandom := LIndices.Shuffled;
     for k := Low(AData) to High(AData) do
     begin
-      LResults := FeedForward(AData[k]);
-
-      LPartialDerived := FLoss.Derive(AExpected[k], LResults);
+      LIndex := LRandom.ElementAt(k);
+      LResults := FeedForward(AData[LIndex]);
+      LLoss := LLoss + FLoss.Run(AExpected[LIndex], LResults);
+      LPartialDerived := FLoss.Derive(AExpected[LIndex], LResults);
       Backpropagade(ALearningRate, LPartialDerived);
     end;
+    LLoss := LLoss / Length(AData);
     if ((i mod LUpdateSteps) = 0) and Assigned(FOnEpochProgression) then
-      FOnEpochProgression(i);
+      FOnEpochProgression(i, LLoss);
   end;
 end;
 
