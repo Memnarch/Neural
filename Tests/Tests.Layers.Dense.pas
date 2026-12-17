@@ -34,7 +34,7 @@ begin
   LRun.Input := TNums.Create([2], [8, 20]);
   LRun.Output := TNums.Create([2],[9, 9]);
   LRun.InGradients := TNums.Create([2], [4, 5]);
-  LRun.OutGradients := TNums.Create([2], [40.5, 20.25]);
+  LRun.OutGradients := TNums.Create([2], [4.5, 2.25]);
   Result := [LRun];
 end;
 
