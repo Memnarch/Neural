@@ -123,10 +123,15 @@ begin
   Result := Value;
 end;
 
+function DerivedIdentityVal(const Value: Single): Single;
+begin
+  Result := 1;
+end;
+
 class function TActivation.Identity: TActivation;
 begin
   Result.Run := IdentityVal;
-  Result.Derive := IdentityVal;
+  Result.Derive := DerivedIdentityVal;
 end;
 
 class function TActivation.Relu: TActivation;
