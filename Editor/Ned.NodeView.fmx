@@ -1,0 +1,34 @@
+object NodeView: TNodeView
+  PopupMenu = PopupMenu1
+  Size.Width = 852.000000000000000000
+  Size.Height = 520.000000000000000000
+  Size.PlatformDefault = False
+  OnMouseDown = FrameMouseDown
+  OnMouseMove = FrameMouseMove
+  OnMouseUp = FrameMouseUp
+  OnMouseWheel = FrameMouseWheel
+  OnMouseLeave = FrameMouseLeave
+  object Layout: TLayout
+    Size.Width = 852.000000000000000000
+    Size.Height = 520.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 2
+  end
+  object PopupMenu1: TPopupMenu
+    Left = 416
+    Top = 248
+    object MenuItem1: TMenuItem
+      Text = 'Add test'
+      OnClick = MenuItem1Click
+    end
+  end
+  object ActionList1: TActionList
+    Left = 496
+    Top = 232
+    object actDelete: TAction
+      Text = 'actDelete'
+      ShortCut = 46
+      OnExecute = actDeleteExecute
+    end
+  end
+end

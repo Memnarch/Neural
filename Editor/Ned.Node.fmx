@@ -1,0 +1,32 @@
+object Node: TNode
+  Size.Width = 204.000000000000000000
+  Size.Height = 168.000000000000000000
+  Size.PlatformDefault = False
+  OnMouseDown = FrameMouseDown
+  OnMouseMove = FrameMouseMove
+  OnMouseUp = FrameMouseUp
+  OnMouseLeave = FrameMouseLeave
+  object Rectangle2: TRectangle
+    Align = Client
+    Fill.Color = claDimgray
+    HitTest = False
+    Size.Width = 204.000000000000000000
+    Size.Height = 168.000000000000000000
+    Size.PlatformDefault = False
+    object Rectangle1: TRectangle
+      Align = Top
+      HitTest = False
+      Size.Width = 204.000000000000000000
+      Size.Height = 25.000000000000000000
+      Size.PlatformDefault = False
+      object Title: TText
+        Align = Client
+        HitTest = False
+        Size.Width = 204.000000000000000000
+        Size.Height = 25.000000000000000000
+        Size.PlatformDefault = False
+        Text = 'Title'
+      end
+    end
+  end
+end
