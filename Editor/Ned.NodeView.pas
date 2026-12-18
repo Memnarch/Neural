@@ -7,7 +7,8 @@ uses
   FMX.Types, FMX.Graphics, FMX.Controls, FMX.Forms, FMX.Dialogs, FMX.StdCtrls,
   FMX.Controls.Presentation,
   Ned.Node,
-  Spring.Collections, FMX.Menus, System.Actions, FMX.ActnList, FMX.Layouts;
+  Spring.Collections, FMX.Menus, System.Actions, FMX.ActnList, FMX.Layouts,
+  FMX.Objects;
 
 type
   TDragKind = (dkSelect, dkMove);
@@ -35,6 +36,7 @@ type
     FDragKind: TDragKind;
     FMouseStart: TPointF;
     FLayoutStart: TPointF;
+    FSelectionRectangle: TRectangle;
     procedure HandeNodesChanged(Sender: TObject; const Item: TNode; Action: TCollectionChangedAction);
     procedure HandleNodeFocused(Sender: TObject);
     procedure SetFocusedNode(ANode: TNode);
@@ -84,6 +86,11 @@ begin
   inherited;
   FNodes := TCollections.CreateObjectList<TNode>();
   FNodes.OnChanged.Add(HandeNodesChanged);
+  FSelectionRectangle := TRectangle.Create(Self);
+  FSelectionRectangle.Opacity := 0.5;
+  FSelectionRectangle.Visible := False;
+  FSelectionRectangle.HitTest := False;
+  FSelectionRectangle.Parent := Layout;
 end;
 
 procedure TNodeView.DeleteNode(ANode: TNode);
@@ -103,6 +110,7 @@ begin
   FDragging := True;
   FMouseStart := Pointf(X, Y);
   FLayoutStart := Layout.Position.Point;
+  Root.Captured := Self;
   case Button of
     TMouseButton.mbLeft: FDragKind := dkSelect;
     TMouseButton.mbRight: FDragKind := dkMove;
@@ -112,16 +120,42 @@ end;
 
 procedure TNodeView.FrameMouseLeave(Sender: TObject);
 begin
-  FDragging := False;
+  if FDragKind = dkMove then
+  begin
+    FDragging := False;
+    Root.Captured := nil;
+  end;
 end;
 
 procedure TNodeView.FrameMouseMove(Sender: TObject; Shift: TShiftState; X,
   Y: Single);
+var
+  LWidth, LHeight, LX, LY: Single;
 begin
   if FDragging then
   begin
     case FDragKind of
-      dkSelect: ;
+      dkSelect:
+      begin
+        FSelectionRectangle.BringToFront;
+        FSelectionRectangle.Visible := True;
+        LWidth := (X - FMouseStart.X);
+        LHeight := (Y - FMouseStart.Y);
+        LX := FMouseStart.X - FLayoutStart.X;
+        LY := FMouseStart.Y - FLayoutStart.Y;
+        if LHeight < 0 then
+        begin
+          LY := LY + LHeight;
+          LHeight := Abs(LHeight);
+        end;
+
+        if LWidth < 0 then
+        begin
+          LX := LX + LWidth;
+          LWidth := Abs(LWidth);
+        end;
+        FSelectionRectangle.SetBounds(LX, LY, LWidth, LHeight);
+      end;
       dkMove: Layout.Position.Point := PointF(FLayoutStart.X + (X - FMouseStart.X), FLayoutStart.Y + (Y - FMouseStart.Y));
     end;
   end;
@@ -131,6 +165,9 @@ procedure TNodeView.FrameMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Single);
 begin
   FDragging := False;
+  FSelectionRectangle.Visible := False;
+  if Assigned(Root.Captured) and (Root.Captured.GetObject() = Self) then
+    Root.Captured := nil;
 end;
 
 procedure TNodeView.FrameMouseWheel(Sender: TObject; Shift: TShiftState;
