@@ -43,8 +43,7 @@ end;
 
 function DerivedSigmoid(const Value: Single): Single;
 begin
-  Result := Sigmoid(Value);
-  Result := Result * (1 - Result);
+  Result := Value * (1 - Value);
 end;
 
 function ReLu(const Value: Single): Single;
