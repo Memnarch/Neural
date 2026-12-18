@@ -9,8 +9,8 @@ uses
 
 type
   TNode = class(TFrame)
-    Rectangle1: TRectangle;
-    Rectangle2: TRectangle;
+    titleRect: TRectangle;
+    bgRect: TRectangle;
     Title: TText;
     procedure FrameMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
     procedure FrameMouseDown(Sender: TObject; Button: TMouseButton;
@@ -23,13 +23,20 @@ type
     FDragging: Boolean;
     FMouse: TPointF;
     FOnFocused: TNotifyEvent;
+    FSelectionColor: TAlphaColor;
+    FIsSelected: Boolean;
+    procedure SetIsSelected(const Value: Boolean);
   public
     constructor Create(Owner: TComponent); override;
     property OnFocused: TNotifyEvent read FOnFocused write FOnFocused;
+    property IsSelected: Boolean read FIsSelected write SetIsSelected;
     { Public declarations }
   end;
 
 implementation
+
+uses
+  Ned.Theme;
 
 {$R *.fmx}
 
@@ -37,6 +44,7 @@ constructor TNode.Create(Owner: TComponent);
 begin
   inherited;
   Name := '';
+  FSelectionColor := TTheme.GetSelectionColor(Self);
 end;
 
 procedure TNode.FrameMouseDown(Sender: TObject; Button: TMouseButton;
@@ -71,6 +79,21 @@ procedure TNode.FrameMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Single);
 begin
   FDragging := False;
+end;
+
+procedure TNode.SetIsSelected(const Value: Boolean);
+begin
+  FIsSelected := Value;
+  if FIsSelected then
+  begin
+    bgRect.Stroke.Color := FSelectionColor;
+    bgRect.Stroke.Thickness := 2;
+  end
+  else
+  begin
+    bgRect.Stroke.Color := TAlphaColors.Black;
+    bgRect.Stroke.Thickness := 1;
+  end;
 end;
 
 end.

@@ -6,23 +6,30 @@ object Node: TNode
   OnMouseMove = FrameMouseMove
   OnMouseUp = FrameMouseUp
   OnMouseLeave = FrameMouseLeave
-  object Rectangle2: TRectangle
+  object bgRect: TRectangle
     Align = Client
     Fill.Color = claDimgray
     HitTest = False
+    Padding.Left = 1.000000000000000000
+    Padding.Top = 1.000000000000000000
+    Padding.Right = 1.000000000000000000
+    Padding.Bottom = 1.000000000000000000
     Size.Width = 204.000000000000000000
     Size.Height = 168.000000000000000000
     Size.PlatformDefault = False
-    object Rectangle1: TRectangle
+    object titleRect: TRectangle
       Align = Top
       HitTest = False
-      Size.Width = 204.000000000000000000
+      Position.X = 1.000000000000000000
+      Position.Y = 1.000000000000000000
+      Sides = [Bottom]
+      Size.Width = 202.000000000000000000
       Size.Height = 25.000000000000000000
       Size.PlatformDefault = False
       object Title: TText
         Align = Client
         HitTest = False
-        Size.Width = 204.000000000000000000
+        Size.Width = 202.000000000000000000
         Size.Height = 25.000000000000000000
         Size.PlatformDefault = False
         Text = 'Title'

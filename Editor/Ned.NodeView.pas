@@ -13,7 +13,7 @@ uses
 type
   TDragKind = (dkSelect, dkMove);
   TNodeView = class(TFrame)
-    PopupMenu1: TPopupMenu;
+    EditMenu: TPopupMenu;
     MenuItem1: TMenuItem;
     ActionList1: TActionList;
     actDelete: TAction;
@@ -37,9 +37,12 @@ type
     FMouseStart: TPointF;
     FLayoutStart: TPointF;
     FSelectionRectangle: TRectangle;
+    FSelection: IList<TNode>;
     procedure HandeNodesChanged(Sender: TObject; const Item: TNode; Action: TCollectionChangedAction);
+    procedure HandeSelectionChanged(Sender: TObject; const Item: TNode; Action: TCollectionChangedAction);
     procedure HandleNodeFocused(Sender: TObject);
     procedure SetFocusedNode(ANode: TNode);
+    procedure ApplySelection(AScreenBounds: TRectF);
   public
     constructor Create(Owner: TComponent); override;
     destructor Destroy; override;
@@ -48,13 +51,15 @@ type
     procedure AddNodeAtCursor(ANode: TNode);
     procedure DeleteNode(ANode: TNode);
     property FocusedNode: TNode read FFocusedNode write SetFocusedNode;
+    property Selection: IList<TNode> read FSelection;
   end;
 
 implementation
 
 uses
   FMX.Platform,
-  System.Math;
+  System.Math,
+  Ned.Theme;
 
 {$R *.fmx}
 
@@ -81,16 +86,35 @@ begin
   AddNode(ANode);
 end;
 
+procedure TNodeView.ApplySelection(AScreenBounds: TRectF);
+var
+  LNode: TNode;
+  LRect: TRectF;
+begin
+  FSelection.Clear();
+  LRect.TopLeft := Layout.ScreenToLocal(AScreenBounds.TopLeft);
+  LRect.BottomRight := Layout.ScreenToLocal(AScreenBounds.BottomRight);
+  for LNode in FNodes do
+  begin
+    if LRect.IntersectsWith(LNode.BoundsRect) then
+      FSelection.Add(LNode);
+  end;
+end;
+
 constructor TNodeView.Create(Owner: TComponent);
 begin
   inherited;
   FNodes := TCollections.CreateObjectList<TNode>();
   FNodes.OnChanged.Add(HandeNodesChanged);
+  FSelection := TCollections.CreateObjectList<TNode>(False);
+  FSelection.OnChanged.Add(HandeSelectionChanged);
   FSelectionRectangle := TRectangle.Create(Self);
-  FSelectionRectangle.Opacity := 0.5;
+  FSelectionRectangle.Fill.Color := TTheme.GetSelectionColor(Self);
+  FSelectionRectangle.Stroke.Color := TTheme.GetSelectionColor(Self);
   FSelectionRectangle.Visible := False;
   FSelectionRectangle.HitTest := False;
-  FSelectionRectangle.Parent := Layout;
+  FSelectionRectangle.StyleName := 'selection';
+  FSelectionRectangle.Parent := Self;
 end;
 
 procedure TNodeView.DeleteNode(ANode: TNode);
@@ -100,6 +124,7 @@ end;
 
 destructor TNodeView.Destroy;
 begin
+  FSelection.Clear;
   FNodes.Clear;
   inherited;
 end;
@@ -112,7 +137,12 @@ begin
   FLayoutStart := Layout.Position.Point;
   Root.Captured := Self;
   case Button of
-    TMouseButton.mbLeft: FDragKind := dkSelect;
+    TMouseButton.mbLeft:
+    begin
+      FDragKind := dkSelect;
+      Selection.Clear;
+      SetFocusedNode(nil);
+    end;
     TMouseButton.mbRight: FDragKind := dkMove;
   end;
 
@@ -141,8 +171,8 @@ begin
         FSelectionRectangle.Visible := True;
         LWidth := (X - FMouseStart.X);
         LHeight := (Y - FMouseStart.Y);
-        LX := FMouseStart.X - FLayoutStart.X;
-        LY := FMouseStart.Y - FLayoutStart.Y;
+        LX := FMouseStart.X;
+        LY := FMouseStart.Y;
         if LHeight < 0 then
         begin
           LY := LY + LHeight;
@@ -163,11 +193,33 @@ end;
 
 procedure TNodeView.FrameMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Single);
+var
+  LWasMoved: Boolean;
+  LPosition: TPointF;
+  LRect: TRectF;
+const
+  CMinMouseMove = 4;
 begin
+  LWasMoved := FMouseStart.Distance(Pointf(X, Y)) > CMinMouseMove;
   FDragging := False;
   FSelectionRectangle.Visible := False;
   if Assigned(Root.Captured) and (Root.Captured.GetObject() = Self) then
     Root.Captured := nil;
+
+  if not LWasMoved and (Button = TMouseButton.mbRight) then
+  begin
+    LPosition := Self.LocalToScreen(PointF(X, Y));
+    EditMenu.Popup(LPosition.X, LPosition.Y);
+  end;
+
+  if (Button = TMouseButton.mbLeft) and (FDragKind = dkSelect) and LWasMoved then
+  begin
+    LRect := FSelectionRectangle.BoundsRect;
+    LRect.Offset(Layout.Position.Point);
+    LRect.TopLeft := Self.LocalToScreen(LRect.TopLeft);
+    LRect.BottomRight := Self.LocalToScreen(LRect.BottomRight);
+    ApplySelection(LRect);
+  end;
 end;
 
 procedure TNodeView.FrameMouseWheel(Sender: TObject; Shift: TShiftState;
@@ -192,7 +244,7 @@ begin
     Exit;
 
   if TPlatformServices.Current.SupportsPlatformService(IFMXMouseService, LService) then
-    LMouseStart := Layout.ScreenToLocal(LService.GetMousePos());
+    LMouseStart := Self.ScreenToLocal(LService.GetMousePos());
 
   LLayoutStart := (LMouseStart - Layout.Position.Point) / LOldZoom;
   Layout.Scale.Point := PointF(LNewZoom, LNewZoom);
@@ -212,7 +264,16 @@ begin
       Item.OnFocused := nil;
       if Item = FFocusedNode then
         SetFocusedNode(nil);
+      FSelection.Remove(Item);
     end;
+  end;
+end;
+
+procedure TNodeView.HandeSelectionChanged(Sender: TObject; const Item: TNode; Action: TCollectionChangedAction);
+begin
+  case Action of
+    caAdded: Item.IsSelected := True;
+    caRemoved: Item.IsSelected := False;
   end;
 end;
 
@@ -228,7 +289,13 @@ end;
 
 procedure TNodeView.SetFocusedNode(ANode: TNode);
 begin
-  FFocusedNode := ANode;
+  if FFocusedNode <>  ANode then
+  begin
+    FFocusedNode := ANode;
+    FSelection.Clear;
+    if Assigned(FFocusedNode) then
+      FSelection.Add(FFocusedNode);
+  end;
 end;
 
 end.

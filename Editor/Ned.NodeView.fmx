@@ -1,5 +1,4 @@
 object NodeView: TNodeView
-  PopupMenu = PopupMenu1
   Size.Width = 852.000000000000000000
   Size.Height = 520.000000000000000000
   Size.PlatformDefault = False
@@ -14,7 +13,7 @@ object NodeView: TNodeView
     Size.PlatformDefault = False
     TabOrder = 2
   end
-  object PopupMenu1: TPopupMenu
+  object EditMenu: TPopupMenu
     Left = 416
     Top = 248
     object MenuItem1: TMenuItem
