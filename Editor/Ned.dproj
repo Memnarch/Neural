@@ -141,6 +141,13 @@
             <DesignClass>TFrame</DesignClass>
         </DCCReference>
         <DCCReference Include="Ned.Theme.pas"/>
+        <DCCReference Include="Ned.Node.Pin.pas">
+            <Form>Pin</Form>
+            <FormType>fmx</FormType>
+            <DesignClass>TFrame</DesignClass>
+        </DCCReference>
+        <DCCReference Include="Ned.Node.Connection.pas"/>
+        <DCCReference Include="Ned.Utils.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

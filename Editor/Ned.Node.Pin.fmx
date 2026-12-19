@@ -1,0 +1,21 @@
+object Pin: TPin
+  HitTest = False
+  Size.Width = 92.000000000000000000
+  Size.Height = 20.000000000000000000
+  Size.PlatformDefault = False
+  OnResized = FrameResized
+  object Text1: TText
+    Align = Top
+    HitTest = False
+    Size.Width = 92.000000000000000000
+    Size.Height = 20.000000000000000000
+    Size.PlatformDefault = False
+    Text = 'Caption'
+  end
+  object PinSurface: TCircle
+    Size.Width = 14.000000000000000000
+    Size.Height = 14.000000000000000000
+    Size.PlatformDefault = False
+    OnMouseDown = PinSurfaceMouseDown
+  end
+end

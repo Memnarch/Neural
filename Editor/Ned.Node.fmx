@@ -1,6 +1,6 @@
 object Node: TNode
   Size.Width = 204.000000000000000000
-  Size.Height = 168.000000000000000000
+  Size.Height = 124.000000000000000000
   Size.PlatformDefault = False
   OnMouseDown = FrameMouseDown
   OnMouseMove = FrameMouseMove
@@ -8,32 +8,49 @@ object Node: TNode
   OnMouseLeave = FrameMouseLeave
   object bgRect: TRectangle
     Align = Client
+    Corners = [BottomLeft, BottomRight]
     Fill.Color = claDimgray
     HitTest = False
-    Padding.Left = 1.000000000000000000
-    Padding.Top = 1.000000000000000000
-    Padding.Right = 1.000000000000000000
-    Padding.Bottom = 1.000000000000000000
+    Sides = [Left, Bottom, Right]
     Size.Width = 204.000000000000000000
-    Size.Height = 168.000000000000000000
+    Size.Height = 99.000000000000000000
     Size.PlatformDefault = False
-    object titleRect: TRectangle
-      Align = Top
+    XRadius = 10.000000000000000000
+    YRadius = 10.000000000000000000
+    object lPinsLeft: TLayout
+      Align = Left
+      Size.Width = 50.000000000000000000
+      Size.Height = 99.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 0
+    end
+    object lPinsRight: TLayout
+      Align = Right
+      Position.X = 154.000000000000000000
+      Size.Width = 50.000000000000000000
+      Size.Height = 99.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 1
+    end
+  end
+  object titleRect: TRectangle
+    Align = Top
+    Corners = [TopLeft, TopRight]
+    HitTest = False
+    Sides = [Top, Left, Right]
+    Size.Width = 204.000000000000000000
+    Size.Height = 25.000000000000000000
+    Size.PlatformDefault = False
+    XRadius = 10.000000000000000000
+    YRadius = 10.000000000000000000
+    object Title: TText
+      Align = Client
       HitTest = False
-      Position.X = 1.000000000000000000
-      Position.Y = 1.000000000000000000
-      Sides = [Bottom]
-      Size.Width = 202.000000000000000000
+      Size.Width = 204.000000000000000000
       Size.Height = 25.000000000000000000
       Size.PlatformDefault = False
-      object Title: TText
-        Align = Client
-        HitTest = False
-        Size.Width = 202.000000000000000000
-        Size.Height = 25.000000000000000000
-        Size.PlatformDefault = False
-        Text = 'Title'
-      end
+      Text = 'Title'
+      TextSettings.Font.StyleExt = {00070000000000000004000000}
     end
   end
 end

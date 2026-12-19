@@ -8,10 +8,12 @@ uses
   FMX.Controls.Presentation,
   Ned.Node,
   Spring.Collections, FMX.Menus, System.Actions, FMX.ActnList, FMX.Layouts,
-  FMX.Objects;
+  FMX.Objects,
+  Ned.Node.Pin,
+  Ned.Node.Connection;
 
 type
-  TDragKind = (dkSelect, dkMove);
+  TDragKind = (dkSelect, dkMove, dkWire);
   TNodeView = class(TFrame)
     EditMenu: TPopupMenu;
     MenuItem1: TMenuItem;
@@ -38,11 +40,23 @@ type
     FLayoutStart: TPointF;
     FSelectionRectangle: TRectangle;
     FSelection: IList<TNode>;
+    FLiveWire: TPath;
+    FFromNode: TNode;
+    FFromPin: TPin;
+    FLiveWireStart: TPointF;
+    FConnections: IList<TNodeConnection>;
+    FConnectionsByNode: IMultiMap<TNode, TNodeConnection>;
     procedure HandeNodesChanged(Sender: TObject; const Item: TNode; Action: TCollectionChangedAction);
     procedure HandeSelectionChanged(Sender: TObject; const Item: TNode; Action: TCollectionChangedAction);
     procedure HandleNodeFocused(Sender: TObject);
+    procedure HandleNodeMoved(Sender: TObject);
     procedure SetFocusedNode(ANode: TNode);
     procedure ApplySelection(AScreenBounds: TRectF);
+    procedure HandlePinPressed(ANode: TNode; APin: TPin);
+    procedure UpdateWire(APath: TPath; AStart, AEnd: TPointF);
+    function TryGetPinAt(APoint: TPointF; out APin: TPin; out ANode: TNode): Boolean;
+    function NodeHasConnection(AFrom: TNode; AToPin: TPin): Boolean;
+    procedure UpdateAllConnections;
   public
     constructor Create(Owner: TComponent); override;
     destructor Destroy; override;
@@ -108,6 +122,10 @@ begin
   FNodes.OnChanged.Add(HandeNodesChanged);
   FSelection := TCollections.CreateObjectList<TNode>(False);
   FSelection.OnChanged.Add(HandeSelectionChanged);
+
+  FConnections := TCollections.CreateObjectList<TNodeConnection>();
+  FConnectionsByNode := TCollections.CreateMultiMap<TNode, TNodeConnection>;
+
   FSelectionRectangle := TRectangle.Create(Self);
   FSelectionRectangle.Fill.Color := TTheme.GetSelectionColor(Self);
   FSelectionRectangle.Stroke.Color := TTheme.GetSelectionColor(Self);
@@ -115,15 +133,34 @@ begin
   FSelectionRectangle.HitTest := False;
   FSelectionRectangle.StyleName := 'selection';
   FSelectionRectangle.Parent := Self;
+
+  FLiveWire := TPath.Create(Self);
+  FLiveWire.Visible := False;
+  FLiveWire.HitTest := False;
+  FLiveWire.Stroke.Thickness := 2;
+  FLiveWire.SendToBack;
+  FLiveWire.Parent := Layout;
 end;
 
 procedure TNodeView.DeleteNode(ANode: TNode);
+var
+  LConnections: TArray<TNodeConnection>;
+  LConnection: TNodeConnection;
 begin
+  LConnections := FConnectionsByNode[ANode].ToArray;
+  for LConnection in LConnections do
+  begin
+    FConnectionsByNode.Remove(LConnection.FromNode, LConnection);
+    FConnectionsByNode.Remove(LConnection.ToNode, LConnection);
+  end;
+  FConnections.RemoveRange(LConnections);
   FNodes.Remove(ANode);
 end;
 
 destructor TNodeView.Destroy;
 begin
+  FConnectionsByNode.Clear;
+  FConnections.Clear;
   FSelection.Clear;
   FNodes.Clear;
   inherited;
@@ -187,6 +224,11 @@ begin
         FSelectionRectangle.SetBounds(LX, LY, LWidth, LHeight);
       end;
       dkMove: Layout.Position.Point := PointF(FLayoutStart.X + (X - FMouseStart.X), FLayoutStart.Y + (Y - FMouseStart.Y));
+      dkWire:
+      begin
+        FLiveWire.Visible := True;
+        UpdateWire(FLiveWire, FLiveWireStart, Layout.ScreenToLocal(Self.LocalToScreen(Pointf(X, Y))));
+      end;
     end;
   end;
 end;
@@ -197,6 +239,9 @@ var
   LWasMoved: Boolean;
   LPosition: TPointF;
   LRect: TRectF;
+  LPin: TPin;
+  LNode: TNode;
+  LConnection: TNodeConnection;
 const
   CMinMouseMove = 4;
 begin
@@ -219,6 +264,26 @@ begin
     LRect.TopLeft := Self.LocalToScreen(LRect.TopLeft);
     LRect.BottomRight := Self.LocalToScreen(LRect.BottomRight);
     ApplySelection(LRect);
+  end;
+
+  if (Button = TMouseButton.mbLeft) and (FDragKind = dkWire) then
+  begin
+    FLiveWire.Visible := False;
+    if TryGetPinAt(Self.LocalToScreen(PointF(X, Y)), LPin, LNode) then
+    begin
+      if (FFromNode <> LNode) and (FFromPin.Direction <> LPin.Direction) and not NodeHasConnection(FFromNode, LPin) then
+      begin
+        LConnection := TNodeConnection.Create(Layout);
+        LConnection.FromNode := FFromNode;
+        LConnection.FromPin := FFromPin;
+        LConnection.ToNode := LNode;
+        LConnection.ToPin := LPin;
+        FConnections.Add(LConnection);
+        FConnectionsByNode.Add(LConnection.FromNode, LConnection);
+        FConnectionsByNode.Add(LConnection.ToNode, LConnection);
+        LConnection.Update;
+      end;
+    end;
   end;
 end;
 
@@ -258,10 +323,14 @@ begin
     caAdded:
     begin
       Item.OnFocused := HandleNodeFocused;
+      Item.OnPinPressed := HandlePinPressed;
+      Item.OnMoved := HandleNodeMoved;
     end;
     caRemoved:
     begin
       Item.OnFocused := nil;
+      Item.OnPinPressed := nil;
+      Item.OnMoved := nil;
       if Item = FFocusedNode then
         SetFocusedNode(nil);
       FSelection.Remove(Item);
@@ -282,9 +351,37 @@ begin
   SetFocusedNode(Sender as TNode);
 end;
 
+procedure TNodeView.HandleNodeMoved(Sender: TObject);
+var
+  LConnection: TNodeConnection;
+begin
+  for LConnection in FConnectionsByNode[Sender as TNode] do
+    LConnection.Update;
+end;
+
+procedure TNodeView.HandlePinPressed(ANode: TNode; APin: TPin);
+begin
+  FDragging := True;
+  FDragKind := dkWire;
+  FLiveWireStart := Layout.ScreenToLocal(APin.LocalToScreen(APin.Center));
+  Root.Captured := Self;
+  FFromNode := ANode;
+  FFromPin := APin;
+end;
+
 procedure TNodeView.MenuItem1Click(Sender: TObject);
 begin
   AddNodeAtCursor(TNode.Create(Self));
+end;
+
+function TNodeView.NodeHasConnection(AFrom: TNode; AToPin: TPin): Boolean;
+var
+  LConnection: TNodeConnection;
+begin
+  for LConnection in FConnectionsByNode[AFrom] do
+    if (LConnection.FromPin = AToPin) and (LConnection.ToPin = AToPin) then
+      Exit(True);
+  Result := False;
 end;
 
 procedure TNodeView.SetFocusedNode(ANode: TNode);
@@ -296,6 +393,52 @@ begin
     if Assigned(FFocusedNode) then
       FSelection.Add(FFocusedNode);
   end;
+end;
+
+function TNodeView.TryGetPinAt(APoint: TPointF; out APin: TPin; out ANode: TNode): Boolean;
+var
+  LControl: IControl;
+  LObject: TFmxObject;
+begin
+  LControl := ObjectAtPoint(APoint);
+  if Assigned(LControl) then
+  begin
+    LObject := LControl.GetObject();
+    while Assigned(LObject) do
+    begin
+      if LObject is TPin then
+      begin
+        APin := TPin(LObject);
+        ANode := APin.Owner as TNode;
+        Exit(True);
+      end;
+      LObject := LObject.Parent;
+    end;
+  end;
+  Result := False;
+end;
+
+procedure TNodeView.UpdateAllConnections;
+var
+  LConnection: TNodeConnection;
+begin
+  for LConnection in FConnections do
+    LConnection.Update;
+end;
+
+procedure TNodeView.UpdateWire(APath: TPath; AStart, AEnd: TPointF);
+var
+  LMin: TPointF;
+  LMax: TPointF;
+begin
+  LMin.X := Min(AStart.X, AEnd.X);
+  LMin.Y := Min(AStart.Y, AEnd.Y);
+  LMax.X := Max(AStart.X, AEnd.X);
+  LMax.Y := Max(AStart.Y, AEnd.Y);
+  APath.SetBounds(LMin.X, LMin.Y, LMax.X - LMin.X, LMax.Y - LMin.Y);
+  APath.Data.Clear;
+  APath.Data.MoveTo(AStart);
+  APath.Data.LineTo(AEnd);
 end;
 
 end.
