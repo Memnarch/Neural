@@ -8,10 +8,14 @@ uses
 
 procedure UpdateWire(APath: TPath; AStart, AEnd: TPointF);
 
+function HashString(const AText: string): string;
+
 implementation
 
 uses
-  System.Math;
+  System.Math,
+  System.Hash,
+  System.SysUtils;
 
 procedure UpdateWire(APath: TPath; AStart, AEnd: TPointF);
 var
@@ -27,6 +31,14 @@ begin
   APath.Data.MoveTo(AStart);
   APath.Data.LineTo(AEnd);
   APath.SendToBack;
+end;
+
+function HashString(const AText: string): string;
+var
+  LBytes: TByteDynArray;
+begin
+  LBytes := THashSHA1.GetHashBytes(AText);
+  Result := TGuid.Create(LBytes, 0).ToString();
 end;
 
 end.

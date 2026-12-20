@@ -56,6 +56,10 @@ type
     function TryGetPinAt(APoint: TPointF; out APin: TPin; out ANode: TNode): Boolean;
     function NodeHasConnection(AFrom: TNode; AToPin: TPin): Boolean;
     procedure UpdateAllConnections;
+    function GetConnections: IReadOnlyCollection<TNodeConnection>;
+    function GetNodes: IReadOnlyCollection<TNode>;
+    function GetConnectionsByNode(
+      ANode: TNode): IReadOnlyCollection<TNodeConnection>;
   public
     constructor Create(Owner: TComponent); override;
     destructor Destroy; override;
@@ -63,7 +67,12 @@ type
     procedure AddNode(ANode: TNode);
     procedure AddNodeAtCursor(ANode: TNode);
     procedure DeleteNode(ANode: TNode);
+    procedure Connect(AFromPin, AToPin: TPin);
+    procedure Clear;
     property Selection: IList<TNode> read FSelection;
+    property Nodes: IReadOnlyCollection<TNode> read GetNodes;
+    property Connections: IReadOnlyCollection<TNodeConnection> read GetConnections;
+    property CoonnectionsByNode[ANode: TNode]: IReadOnlyCollection<TNodeConnection> read GetConnectionsByNode;
   end;
 
 implementation
@@ -113,6 +122,27 @@ begin
     if LRect.IntersectsWith(LNode.BoundsRect) then
       FSelection.Add(LNode);
   end;
+end;
+
+procedure TNodeView.Clear;
+begin
+  FConnections.Clear;
+  FNodes.Clear;
+end;
+
+procedure TNodeView.Connect(AFromPin, AToPin: TPin);
+var
+  LConnection: TNodeConnection;
+begin
+  LConnection := TNodeConnection.Create(Layout);
+  LConnection.FromNode := AFromPin.Owner as TNode;
+  LConnection.FromPin := AFromPin;
+  LConnection.ToNode := AToPin.Owner as TNode;
+  LConnection.ToPin := AToPin;
+  FConnections.Add(LConnection);
+  FConnectionsByNode.Add(LConnection.FromNode, LConnection);
+  FConnectionsByNode.Add(LConnection.ToNode, LConnection);
+  LConnection.Update;
 end;
 
 constructor TNodeView.Create(Owner: TComponent);
@@ -250,7 +280,6 @@ var
   LRect: TRectF;
   LPin: TPin;
   LNode: TNode;
-  LConnection: TNodeConnection;
 const
   CMinMouseMove = 4;
 begin
@@ -282,15 +311,7 @@ begin
     begin
       if (FFromNode <> LNode) and (FFromPin.Direction <> LPin.Direction) and not NodeHasConnection(FFromNode, LPin) then
       begin
-        LConnection := TNodeConnection.Create(Layout);
-        LConnection.FromNode := FFromNode;
-        LConnection.FromPin := FFromPin;
-        LConnection.ToNode := LNode;
-        LConnection.ToPin := LPin;
-        FConnections.Add(LConnection);
-        FConnectionsByNode.Add(LConnection.FromNode, LConnection);
-        FConnectionsByNode.Add(LConnection.ToNode, LConnection);
-        LConnection.Update;
+        Connect(FFromPin, LPin);
       end;
     end;
   end;
@@ -323,6 +344,21 @@ begin
   LLayoutStart := (LMouseStart - Layout.Position.Point) / LOldZoom;
   Layout.Scale.Point := PointF(LNewZoom, LNewZoom);
   Layout.Position.Point := LMouseStart - (LLayoutStart * LNewZoom);
+end;
+
+function TNodeView.GetConnections: IReadOnlyCollection<TNodeConnection>;
+begin
+  Result := FConnections;
+end;
+
+function TNodeView.GetConnectionsByNode(ANode: TNode): IReadOnlyCollection<TNodeConnection>;
+begin
+  Result := FConnectionsByNode[ANode];
+end;
+
+function TNodeView.GetNodes: IReadOnlyCollection<TNode>;
+begin
+  Result := FNodes;
 end;
 
 procedure TNodeView.HandeNodesChanged(Sender: TObject; const Item: TNode;

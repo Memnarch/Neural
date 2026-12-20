@@ -8,7 +8,7 @@ uses
   FMX.Objects;
 
 type
-  TPinDirection = (pdLeft, pdRight);
+  TPinDirection = (pdInput, pdOutput);
 
   TPin = class(TFrame)
     PinSurface: TCircle;
@@ -19,6 +19,7 @@ type
   private
     FPinDirection: TPinDirection;
     FOnPressed: TNotifyEvent;
+    FID: string;
     procedure SetPinDirection(const Value: TPinDirection);
     procedure UpdateLayout;
     function GetCenter: TPointF;
@@ -26,6 +27,7 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     { Public declarations }
+    property ID: string read FID write FID;
     property Center: TPointF read GetCenter;
     property Direction: TPinDirection read FPinDirection write SetPinDirection;
     property OnPressed: TNotifyEvent read FOnPressed write FOnPressed;
@@ -40,7 +42,7 @@ implementation
 constructor TPin.Create(AOwner: TComponent);
 begin
   inherited;
-  Direction := pdLeft;
+  Direction := pdInput;
   Name := '';
 end;
 
@@ -73,8 +75,8 @@ const
   CIdent = 1;
 begin
   case FPinDirection of
-    pdLeft: PinSurface.Position.Point := PointF(PinSurface.Width / -2 + CIdent, (Height - PinSurface.Height) / 2);
-    pdRight: PinSurface.Position.Point := PointF(Width + PinSurface.Width / -2 - CIdent, (Height - PinSurface.Height) / 2);
+    pdInput: PinSurface.Position.Point := PointF(PinSurface.Width / -2 + CIdent, (Height - PinSurface.Height) / 2);
+    pdOutput: PinSurface.Position.Point := PointF(Width + PinSurface.Width / -2 - CIdent, (Height - PinSurface.Height) / 2);
   end;
 end;
 

@@ -127,7 +127,7 @@
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
         <DCCReference Include="Ned.Main.pas">
-            <Form>Form1</Form>
+            <Form>NedMain</Form>
             <FormType>fmx</FormType>
         </DCCReference>
         <DCCReference Include="Ned.NodeView.pas">
@@ -148,6 +148,9 @@
         </DCCReference>
         <DCCReference Include="Ned.Node.Connection.pas"/>
         <DCCReference Include="Ned.Utils.pas"/>
+        <DCCReference Include="Ned.Project.pas"/>
+        <DCCReference Include="Ned.Types.pas"/>
+        <DCCReference Include="Ned.NodeView.Storage.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
