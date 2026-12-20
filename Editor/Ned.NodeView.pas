@@ -13,7 +13,8 @@ uses
   Ned.Node.Connection;
 
 type
-  TDragKind = (dkSelect, dkMove, dkWire);
+  TDragKind = (dkSelect, dkMove, dkWire, dkNode);
+
   TNodeView = class(TFrame)
     EditMenu: TPopupMenu;
     MenuItem1: TMenuItem;
@@ -33,7 +34,6 @@ type
   private
     { Private declarations }
     FNodes: IList<TNode>;
-    FFocusedNode: TNode;
     FDragging: Boolean;
     FDragKind: TDragKind;
     FMouseStart: TPointF;
@@ -46,11 +46,10 @@ type
     FLiveWireStart: TPointF;
     FConnections: IList<TNodeConnection>;
     FConnectionsByNode: IMultiMap<TNode, TNodeConnection>;
+    procedure HandleNodeMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Single);
     procedure HandeNodesChanged(Sender: TObject; const Item: TNode; Action: TCollectionChangedAction);
     procedure HandeSelectionChanged(Sender: TObject; const Item: TNode; Action: TCollectionChangedAction);
-    procedure HandleNodeFocused(Sender: TObject);
-    procedure HandleNodeMoved(Sender: TObject);
-    procedure SetFocusedNode(ANode: TNode);
     procedure ApplySelection(AScreenBounds: TRectF);
     procedure HandlePinPressed(ANode: TNode; APin: TPin);
     procedure UpdateWire(APath: TPath; AStart, AEnd: TPointF);
@@ -64,7 +63,6 @@ type
     procedure AddNode(ANode: TNode);
     procedure AddNodeAtCursor(ANode: TNode);
     procedure DeleteNode(ANode: TNode);
-    property FocusedNode: TNode read FFocusedNode write SetFocusedNode;
     property Selection: IList<TNode> read FSelection;
   end;
 
@@ -80,9 +78,11 @@ uses
 { TNodeView }
 
 procedure TNodeView.actDeleteExecute(Sender: TObject);
+var
+  LNode: TNode;
 begin
-  if Assigned(FocusedNode) then
-    DeleteNode(FocusedNode);
+  for LNode in FSelection.ToArray() do
+    DeleteNode(LNode);
 end;
 
 procedure TNodeView.AddNode(ANode: TNode);
@@ -178,7 +178,6 @@ begin
     begin
       FDragKind := dkSelect;
       Selection.Clear;
-      SetFocusedNode(nil);
     end;
     TMouseButton.mbRight: FDragKind := dkMove;
   end;
@@ -198,6 +197,8 @@ procedure TNodeView.FrameMouseMove(Sender: TObject; Shift: TShiftState; X,
   Y: Single);
 var
   LWidth, LHeight, LX, LY: Single;
+  LDiff: TPointF;
+  LNode: TNode;
 begin
   if FDragging then
   begin
@@ -228,6 +229,14 @@ begin
       begin
         FLiveWire.Visible := True;
         UpdateWire(FLiveWire, FLiveWireStart, Layout.ScreenToLocal(Self.LocalToScreen(Pointf(X, Y))));
+      end;
+      dkNode:
+      begin
+        LDiff := PointF(X, Y) - FMouseStart;
+        for LNode in FSelection do
+          LNode.Position.Point := LNode.Position.Point + LDiff;
+        FMouseStart := PointF(X, Y);
+        UpdateAllConnections;
       end;
     end;
   end;
@@ -322,17 +331,13 @@ begin
   case Action of
     caAdded:
     begin
-      Item.OnFocused := HandleNodeFocused;
       Item.OnPinPressed := HandlePinPressed;
-      Item.OnMoved := HandleNodeMoved;
+      Item.OnMouseDown := HandleNodeMouseDown;
     end;
     caRemoved:
     begin
-      Item.OnFocused := nil;
       Item.OnPinPressed := nil;
-      Item.OnMoved := nil;
-      if Item = FFocusedNode then
-        SetFocusedNode(nil);
+      Item.OnMouseDown := nil;
       FSelection.Remove(Item);
     end;
   end;
@@ -346,17 +351,22 @@ begin
   end;
 end;
 
-procedure TNodeView.HandleNodeFocused(Sender: TObject);
-begin
-  SetFocusedNode(Sender as TNode);
-end;
-
-procedure TNodeView.HandleNodeMoved(Sender: TObject);
+procedure TNodeView.HandleNodeMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Single);
 var
-  LConnection: TNodeConnection;
+  LNode: TNode;
 begin
-  for LConnection in FConnectionsByNode[Sender as TNode] do
-    LConnection.Update;
+  LNode := Sender as TNode;
+  if not FSelection.Contains(LNode) then
+  begin
+    if not (ssCtrl in Shift) then
+      FSelection.Clear;
+    FSelection.Add(LNode);
+  end;
+  FMouseStart := Self.ScreenToLocal(LNode.LocalToScreen(PointF(X, Y)));
+  FDragging := True;
+  FDragKind := dkNode;
+  Root.Captured := Self;
 end;
 
 procedure TNodeView.HandlePinPressed(ANode: TNode; APin: TPin);
@@ -382,17 +392,6 @@ begin
     if (LConnection.FromPin = AToPin) and (LConnection.ToPin = AToPin) then
       Exit(True);
   Result := False;
-end;
-
-procedure TNodeView.SetFocusedNode(ANode: TNode);
-begin
-  if FFocusedNode <>  ANode then
-  begin
-    FFocusedNode := ANode;
-    FSelection.Clear;
-    if Assigned(FFocusedNode) then
-      FSelection.Add(FFocusedNode);
-  end;
 end;
 
 function TNodeView.TryGetPinAt(APoint: TPointF; out APin: TPin; out ANode: TNode): Boolean;

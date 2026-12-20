@@ -18,31 +18,19 @@ type
     Title: TText;
     lPinsLeft: TLayout;
     lPinsRight: TLayout;
-    procedure FrameMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
-    procedure FrameMouseDown(Sender: TObject; Button: TMouseButton;
-      Shift: TShiftState; X, Y: Single);
-    procedure FrameMouseUp(Sender: TObject; Button: TMouseButton;
-      Shift: TShiftState; X, Y: Single);
-    procedure FrameMouseLeave(Sender: TObject);
   private
     { Private declarations }
-    FDragging: Boolean;
-    FMouse: TPointF;
-    FOnFocused: TNotifyEvent;
     FSelectionColor: TAlphaColor;
     FIsSelected: Boolean;
     FOnPinPressed: TPinPressedEvent;
-    FOnMoved: TNotifyEvent;
     procedure SetIsSelected(const Value: Boolean);
     procedure HandlePinPressed(Sender: TObject);
   protected
     procedure AddPin(const ATitle: string; ADirection: TPinDirection);
   public
     constructor Create(Owner: TComponent); override;
-    property OnFocused: TNotifyEvent read FOnFocused write FOnFocused;
     property IsSelected: Boolean read FIsSelected write SetIsSelected;
     property OnPinPressed: TPinPressedEvent read FOnPinPressed write FOnPinPressed;
-    property OnMoved: TNotifyEvent read FOnMoved write FOnMoved;
     { Public declarations }
   end;
 
@@ -75,42 +63,6 @@ begin
   FSelectionColor := TTheme.GetSelectionColor(Self);
   AddPin('In', pdLeft);
   AddPin('Out', pdRight);
-end;
-
-procedure TNode.FrameMouseDown(Sender: TObject; Button: TMouseButton;
-  Shift: TShiftState; X, Y: Single);
-begin
-  if Button = TMouseButton.mbLeft then
-  begin
-    FDragging := True;
-    FMouse := PointF(X, Y);
-    BringToFront;
-    Repaint;
-    if Assigned(FOnFocused) then
-      FOnFocused(Self);
-  end;
-end;
-
-procedure TNode.FrameMouseLeave(Sender: TObject);
-begin
-  FDragging := False;
-end;
-
-procedure TNode.FrameMouseMove(Sender: TObject; Shift: TShiftState; X,
-  Y: Single);
-begin
-  if FDragging then
-  begin
-    Position.Point := PointF(Position.X +  (X - FMouse.X), Position.Y +  (Y - FMouse.Y));
-    if Assigned(FOnMoved) then
-      FOnMoved(Self);
-  end;
-end;
-
-procedure TNode.FrameMouseUp(Sender: TObject; Button: TMouseButton;
-  Shift: TShiftState; X, Y: Single);
-begin
-  FDragging := False;
 end;
 
 procedure TNode.HandlePinPressed(Sender: TObject);

@@ -2,10 +2,6 @@ object Node: TNode
   Size.Width = 204.000000000000000000
   Size.Height = 124.000000000000000000
   Size.PlatformDefault = False
-  OnMouseDown = FrameMouseDown
-  OnMouseMove = FrameMouseMove
-  OnMouseUp = FrameMouseUp
-  OnMouseLeave = FrameMouseLeave
   object bgRect: TRectangle
     Align = Client
     Corners = [BottomLeft, BottomRight]
