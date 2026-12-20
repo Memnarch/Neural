@@ -33744,4 +33744,68 @@ object NedMain: TNedMain
     Left = 368
     Top = 256
   end
+  object MainMenu1: TMainMenu
+    Left = 176
+    Top = 176
+    object MenuItem1: TMenuItem
+      Text = 'File'
+      object MenuItem6: TMenuItem
+        Action = actNew
+        Locked = True
+        ImageIndex = -1
+      end
+      object MenuItem2: TMenuItem
+        Action = actOpen
+        Locked = True
+        ImageIndex = -1
+      end
+      object MenuItem4: TMenuItem
+        Action = actSave
+        Locked = True
+        ImageIndex = -1
+      end
+      object MenuItem3: TMenuItem
+        Action = actSaveAs
+        Locked = True
+        ImageIndex = -1
+      end
+      object MenuItem5: TMenuItem
+        Locked = True
+        Text = 'Exit'
+        OnClick = MenuItem5Click
+      end
+    end
+  end
+  object ActionList1: TActionList
+    Left = 344
+    Top = 136
+    object actOpen: TAction
+      Text = 'Open'
+      OnExecute = actOpenExecute
+    end
+    object actSave: TAction
+      Text = 'Save'
+      OnExecute = actSaveExecute
+    end
+    object actSaveAs: TAction
+      Text = 'Save as...'
+      OnExecute = actSaveAsExecute
+    end
+    object actNew: TAction
+      Text = 'New'
+      OnExecute = actNewExecute
+    end
+  end
+  object odOpen: TOpenDialog
+    DefaultExt = '.npf'
+    Filter = 'Ned Projectfile|*.npf|All Files|*.*'
+    Left = 368
+    Top = 56
+  end
+  object sdSave: TSaveDialog
+    DefaultExt = '.npf'
+    Filter = 'Ned Projectfile|*.npf|All files|*.*'
+    Left = 328
+    Top = 208
+  end
 end

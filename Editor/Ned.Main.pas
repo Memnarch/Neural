@@ -7,15 +7,35 @@ uses
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.StdCtrls,
   FMX.Controls.Presentation,
   Ned.NodeView,
-  Ned.NodeView.Storage;
+  Ned.NodeView.Storage, System.Actions, FMX.ActnList, FMX.Menus;
 
 type
   TNedMain = class(TForm)
     StyleBook1: TStyleBook;
+    MainMenu1: TMainMenu;
+    MenuItem1: TMenuItem;
+    MenuItem2: TMenuItem;
+    MenuItem3: TMenuItem;
+    MenuItem4: TMenuItem;
+    MenuItem5: TMenuItem;
+    ActionList1: TActionList;
+    actOpen: TAction;
+    actSave: TAction;
+    actSaveAs: TAction;
+    odOpen: TOpenDialog;
+    sdSave: TSaveDialog;
+    actNew: TAction;
+    MenuItem6: TMenuItem;
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
+    procedure actSaveExecute(Sender: TObject);
+    procedure actOpenExecute(Sender: TObject);
+    procedure actSaveAsExecute(Sender: TObject);
+    procedure actNewExecute(Sender: TObject);
+    procedure MenuItem5Click(Sender: TObject);
   private
     { Private declarations }
     FView: TNodeView;
+    FCurrentFile: string;
     function CreateStorage: TNodeViewStorage;
     procedure SaveToFile(const AFile: string);
     procedure LoadFromFile(const AFile: string);
@@ -41,6 +61,37 @@ const
   CAutoSave = 'AutoSave.npf';
 
 { TForm1 }
+
+procedure TNedMain.actNewExecute(Sender: TObject);
+begin
+  FView.Clear;
+end;
+
+procedure TNedMain.actOpenExecute(Sender: TObject);
+begin
+  if odOpen.Execute then
+  begin
+    FCurrentFile := odOpen.FileName;
+    LoadFromFile(FCurrentFile);
+  end;
+end;
+
+procedure TNedMain.actSaveAsExecute(Sender: TObject);
+begin
+  if sdSave.Execute then
+  begin
+    FCurrentFile := sdSave.FileName;
+    SaveToFile(FCurrentFile);
+  end;
+end;
+
+procedure TNedMain.actSaveExecute(Sender: TObject);
+begin
+  if FCurrentFile = '' then
+    actSaveAs.Execute
+  else
+  SaveToFile(FCurrentFile);
+end;
 
 constructor TNedMain.Create(Owner: TComponent);
 begin
@@ -77,6 +128,11 @@ begin
     LProject.Free;
     LStorage.Free;
   end;
+end;
+
+procedure TNedMain.MenuItem5Click(Sender: TObject);
+begin
+  Self.Close;
 end;
 
 procedure TNedMain.SaveToFile(const AFile: string);
