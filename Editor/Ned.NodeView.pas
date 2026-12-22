@@ -314,6 +314,7 @@ begin
       begin
         Connect(FFromPin, LPin);
       end;
+      FLiveWire.Visible := False;
     end
     else
       ShowNodeMenu(X, Y);
