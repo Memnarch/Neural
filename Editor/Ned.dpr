@@ -25,7 +25,13 @@ uses
   Neural.Scheduler.Threaded in '..\Neural.Scheduler.Threaded.pas',
   Neural.Optimizer in '..\Neural.Optimizer.pas',
   Ned.Neural.Nodes in 'Ned.Neural.Nodes.pas',
-  Ned.Neural.Types in 'Ned.Neural.Types.pas';
+  Ned.Neural.Types in 'Ned.Neural.Types.pas',
+  Ned.Ui.ArrayInput in 'Ned.Ui.ArrayInput.pas',
+  Neural.Trainer in '..\Neural.Trainer.pas',
+  Ned.LogView in 'Ned.LogView.pas' {LogView: TFrame},
+  Ned.Logging in 'Ned.Logging.pas',
+  Ned.Builder in 'Ned.Builder.pas',
+  Ned.TrainingView in 'Ned.TrainingView.pas' {TrainingView: TFrame};
 
 {$R *.res}
 

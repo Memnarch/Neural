@@ -2,8 +2,8 @@ object NedMain: TNedMain
   Left = 0
   Top = 0
   Caption = 'Ned - Neural Editor'
-  ClientHeight = 480
-  ClientWidth = 640
+  ClientHeight = 696
+  ClientWidth = 1092
   Position = ScreenCenter
   StyleBook = StyleBook1
   FormFactor.Width = 320
@@ -33931,7 +33931,7 @@ object NedMain: TNedMain
     Top = 208
   end
   object MenuBar1: TMenuBar
-    Size.Width = 640.000000000000000000
+    Size.Width = 1092.000000000000000000
     Size.Height = 24.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 10
@@ -33963,6 +33963,29 @@ object NedMain: TNedMain
         ImageIndex = -1
       end
     end
+    object Network: TMenuItem
+      Text = 'Network'
+      object MenuItem2: TMenuItem
+        Action = actTrain
+        Locked = True
+        ImageIndex = -1
+      end
+    end
+  end
+  object ToolBar1: TToolBar
+    Position.Y = 24.000000000000000000
+    Size.Width = 1092.000000000000000000
+    Size.Height = 40.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 15
+  end
+  object pnlBottom: TPanel
+    Align = Bottom
+    Position.Y = 528.000000000000000000
+    Size.Width = 1092.000000000000000000
+    Size.Height = 168.000000000000000000
+    Size.PlatformDefault = False
+    TabOrder = 21
   end
   object ActionList1: TActionList
     Left = 344
@@ -33986,6 +34009,10 @@ object NedMain: TNedMain
     object actExit: TAction
       Text = 'Exit'
       OnExecute = actExitExecute
+    end
+    object actTrain: TAction
+      Text = 'Train'
+      OnExecute = actTrainExecute
     end
   end
 end

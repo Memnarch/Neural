@@ -8,7 +8,7 @@ uses
 type
   PSingle = System.PSingle;
 
-  TShape = array of Integer;
+  TShape = TArray<Integer>;
 
   TShapeHelper = record helper for TShape
   private

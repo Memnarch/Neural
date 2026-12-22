@@ -46,7 +46,12 @@ type
   end;
 
   TStartNodeData = class(TNodeData)
-
+  private
+    FShape: TArray<Integer>;
+  public
+    procedure LoadProperties(const ANode: IXMLNode); override;
+    procedure StoreProperties(const ANode: IXMLNode); override;
+    property Shape: TArray<Integer> read FShape write FShape;
   end;
 
 
@@ -54,7 +59,8 @@ type
 implementation
 
 uses
-  System.Classes;
+  System.Classes,
+  Ned.Utils;
 
 { TLayerData }
 
@@ -100,6 +106,20 @@ begin
   inherited;
   ANode.Attributes['Filters'] := FFilters;
   ANode.Attributes['KernelSize'] := FKernelSize;
+end;
+
+{ TStartNodeData }
+
+procedure TStartNodeData.LoadProperties(const ANode: IXMLNode);
+begin
+  inherited;
+  FShape := StringToArray(ANode.Attributes['Shape']);
+end;
+
+procedure TStartNodeData.StoreProperties(const ANode: IXMLNode);
+begin
+  inherited;
+  ANode.Attributes['Shape'] := ArrayToString(FShape);
 end;
 
 initialization

@@ -11,7 +11,8 @@ uses
   Spring.Collections, Data.Bind.EngExt, Fmx.Bind.DBEngExt,
   Data.Bind.Components,
   FMX.ListBox,
-  FMX.NumberBox;
+  FMX.NumberBox,
+  Ned.Ui.ArrayInput;
 
 type
   TNode = class;
@@ -44,6 +45,7 @@ type
     procedure AddPin(const ATitle: string; ADirection: TPinDirection);
     function AddComboBox(const ATitle: string; const Values: TArray<string>): TComboBox;
     function AddNumberBox(const ATitle: string; AMin, AMax, ADefault: Integer): TNumberBox;
+    function AddArrayInput(const ATitle: string; ADefault: TArray<Integer>): TArrayInput;
     procedure UpdateSize;
     procedure SetParent(const Value: TFmxObject); override;
   public
@@ -71,6 +73,15 @@ uses
   FMX.Text;
 
 {$R *.fmx}
+
+function TNode.AddArrayInput(const ATitle: string;
+  ADefault: TArray<Integer>): TArrayInput;
+begin
+  AddLabel(ATitle);
+  Result := TArrayInput.Create(Self);
+  Result.Values := ADefault;
+  PlaceControl(Result);
+end;
 
 function TNode.AddComboBox(const ATitle: string; const Values: TArray<string>): TComboBox;
 begin

@@ -7,7 +7,8 @@ uses
   FMX.ListBox,
   System.Classes,
   Ned.Types,
-  FMX.NumberBox;
+  FMX.NumberBox,
+  Ned.Ui.ArrayInput;
 
 type
   TLayerNode = class(TNode)
@@ -45,8 +46,12 @@ type
   end;
 
   TStartNode = class(TNode)
+  private
+    FShape: TArrayInput;
   public
     constructor Create(AOwner: TComponent); override;
+    procedure LoadFrom(AData: TNodeData); override;
+    procedure StoreTo(AData: TNodeData); override;
   end;
 
 implementation
@@ -92,6 +97,7 @@ constructor TDenseNode.Create(AOwner: TComponent);
 begin
   inherited;
   Title.Text := 'Dense Layer';
+  titleRect.Fill.Color := $FF6A4C93;
   FSize := AddNumberBox('Size:', 1, 1024, 1);
 end;
 
@@ -115,6 +121,7 @@ constructor TPoolingNode.Create(AOwner: TComponent);
 begin
   inherited;
   Title.Text := 'Pooling Layer';
+  titleRect.Fill.Color := $FF28748A;
   AddPin('In', pdInput);
   AddPin('Out', pdOutput);
 end;
@@ -125,6 +132,7 @@ constructor TConvolutionNode.Create(AOwner: TComponent);
 begin
   inherited;
   Title.Text := 'Convolution Layer';
+  titleRect.Fill.Color := $FF2B5B84;
   FFilters := AddNumberBox('Filters:', 1, 1024, 1);
   FKernelSize := AddNumberBox('Kernel-Size:', 1, 128, 3);
 end;
@@ -156,6 +164,20 @@ begin
   inherited;
   Title.Text := 'Network Start';
   AddPin('Out', pdOutput);
+  FShape := AddArrayInput('Inputshape:', [1]);
+end;
+
+procedure TStartNode.LoadFrom(AData: TNodeData);
+begin
+  inherited;
+  FShape.Values := (AData as TStartNodeData).Shape;
+  titleRect.Fill.Color := $FF2E7D5B;
+end;
+
+procedure TStartNode.StoreTo(AData: TNodeData);
+begin
+  inherited;
+  (AData as TStartNodeData).Shape := FShape.Values;
 end;
 
 end.

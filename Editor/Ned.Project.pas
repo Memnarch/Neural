@@ -15,6 +15,8 @@ type
   private
     FNodes: IList<TNodeData>;
     FConnections: IList<TNodeConnectionData>;
+    function GetNodeOutputs(ANode: TNodeData): IEnumerable<TNodeConnectionData>;
+    function GetNodeById(const ID: string): TNodeData;
   protected
     procedure InternalLoad(const ARoot: IXMLNode);
     procedure InternalSave(const ARoot: IXMLNode);
@@ -26,6 +28,8 @@ type
     procedure SaveToFile(const AFile: string);
     property Nodes: IList<TNodeData> read FNodes;
     property Connections: IList<TNodeConnectionData> read FConnections;
+    property NodeOutputs[ANode: TNodeData]: IEnumerable<TNodeConnectionData> read GetNodeOutputs;
+    property NodeById[const ID: string]: TNodeData read GetNodeById;
   end;
 
 implementation
@@ -44,6 +48,25 @@ begin
   inherited;
   FNodes := TCollections.CreateObjectList<TNodeData>();
   FConnections := TCollections.CreateObjectList<TNodeConnectionData>();
+end;
+
+function TNedProject.GetNodeById(const ID: string): TNodeData;
+begin
+  for Result in FNodes do
+    if Result.ID = ID then
+      Exit;
+  Result := nil;
+end;
+
+function TNedProject.GetNodeOutputs(
+  ANode: TNodeData): IEnumerable<TNodeConnectionData>;
+begin
+  Result := FConnections.Where(
+    function(const Item: TNodeConnectionData): Boolean
+    begin
+      Result := Item.FromNode = ANode.ID;
+    end
+  )
 end;
 
 procedure TNedProject.InternalLoad(const ARoot: IXMLNode);

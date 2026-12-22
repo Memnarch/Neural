@@ -10,12 +10,16 @@ procedure UpdateWire(APath: TPath; AStart, AEnd: TPointF);
 
 function HashString(const AText: string): string;
 
+function StringToArray(const AValues: string): TArray<Integer>;
+function ArrayToString(const AValues: TArray<Integer>): string;
+
 implementation
 
 uses
   System.Math,
   System.Hash,
-  System.SysUtils;
+  System.SysUtils,
+  System.StrUtils;
 
 procedure UpdateWire(APath: TPath; AStart, AEnd: TPointF);
 var
@@ -39,6 +43,32 @@ var
 begin
   LBytes := THashSHA1.GetHashBytes(AText);
   Result := TGuid.Create(LBytes, 0).ToString();
+end;
+
+function StringToArray(const AValues: string): TArray<Integer>;
+var
+  LNumbers: TArray<string>;
+  i: Integer;
+begin
+  LNumbers := SplitString(AValues, ',');
+  SetLength(Result, Length(LNumbers));
+  for i := 0 to High(LNumbers) do
+    Result[i] := StrToIntDef(Trim(LNumbers[i]), 1);
+end;
+
+function ArrayToString(const AValues: TArray<Integer>): string;
+var
+  LText: string;
+  i: Integer;
+begin
+  for i := 0 to High(AValues) do
+  begin
+    if i = 0 then
+      LText := IntToStr(AValues[i])
+    else
+      LText := LText + ', ' + IntToStr(AValues[i]);
+  end;
+  Result := LText;
 end;
 
 end.

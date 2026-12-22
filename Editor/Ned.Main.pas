@@ -7,7 +7,11 @@ uses
   FMX.Types, FMX.Controls, FMX.Forms, FMX.Graphics, FMX.Dialogs, FMX.StdCtrls,
   FMX.Controls.Presentation,
   Ned.NodeView,
-  Ned.NodeView.Storage, System.Actions, FMX.ActnList, FMX.Menus;
+  Ned.NodeView.Storage, System.Actions, FMX.ActnList, FMX.Menus, FMX.Edit,
+  Ned.LogView,
+  Neural.Network,
+  Ned.Logging,
+  Ned.TrainingView;
 
 type
   TNedMain = class(TForm)
@@ -27,19 +31,29 @@ type
     MenuItem6: TMenuItem;
     MenuItem7: TMenuItem;
     actExit: TAction;
+    ToolBar1: TToolBar;
+    Network: TMenuItem;
+    actTrain: TAction;
+    MenuItem2: TMenuItem;
+    pnlBottom: TPanel;
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure actSaveExecute(Sender: TObject);
     procedure actOpenExecute(Sender: TObject);
     procedure actSaveAsExecute(Sender: TObject);
     procedure actNewExecute(Sender: TObject);
     procedure actExitExecute(Sender: TObject);
+    procedure actTrainExecute(Sender: TObject);
   private
     { Private declarations }
     FView: TNodeView;
+    FLog: TLogView;
+    FTrainingView: TTrainingView;
     FCurrentFile: string;
+    FNetwork: TNeuralNetwork;
     function CreateStorage: TNodeViewStorage;
     procedure SaveToFile(const AFile: string);
     procedure LoadFromFile(const AFile: string);
+    function RebuildNetwork: Boolean;
   public
     { Public declarations }
     constructor Create(Owner: TComponent); override;
@@ -56,7 +70,8 @@ uses
   Ned.Types,
   System.IOUtils,
   Ned.Neural.Nodes,
-  Ned.Neural.Types;
+  Ned.Neural.Types,
+  Ned.Builder;
 
 {$R *.fmx}
 
@@ -102,9 +117,20 @@ begin
   SaveToFile(FCurrentFile);
 end;
 
+procedure TNedMain.actTrainExecute(Sender: TObject);
+begin
+  RebuildNetwork;
+end;
+
 constructor TNedMain.Create(Owner: TComponent);
 begin
   inherited;
+  FLog := TLogView.Create(Self);
+  FLog.Align := TAlignLayout.Left;
+  FLog.Parent := pnlBottom;
+  FTrainingView := TTrainingView.Create(Self);
+  FTrainingView.Align := TAlignLayout.Client;
+  FTrainingView.Parent := pnlBottom;
   FView := TNodeView.Create(Self);
   FView.Align := TAlignLayout.Client;
   FView.Parent := Self;
@@ -145,6 +171,33 @@ begin
   finally
     LProject.Free;
     LStorage.Free;
+  end;
+end;
+
+function TNedMain.RebuildNetwork: Boolean;
+var
+  LBuilder: TNetworkBuilder;
+  LProject: TNedProject;
+  LStorage: TNodeViewStorage;
+begin
+  FLog.Add(lkMessage, 'Building network');
+  FNetwork.Free;
+  LProject := TNedProject.Create();
+  LStorage := CreateStorage();
+  LBuilder := TNetworkBuilder.Create();
+  try
+    LStorage.SaveView(FView, LProject);
+    LBuilder.Logger := FLog.Add;
+    FNetwork := LBuilder.Execute(LProject);
+    Result := Assigned(FNetwork);
+    if Result then
+      FLog.Add(lkMessage, 'Success')
+    else
+      FLog.Add(lkError, 'Failed');
+  finally
+    LBuilder.Free;
+    LStorage.Free;
+    LProject.Free;
   end;
 end;
 

@@ -164,6 +164,20 @@
         <DCCReference Include="..\Neural.Optimizer.pas"/>
         <DCCReference Include="Ned.Neural.Nodes.pas"/>
         <DCCReference Include="Ned.Neural.Types.pas"/>
+        <DCCReference Include="Ned.Ui.ArrayInput.pas"/>
+        <DCCReference Include="..\Neural.Trainer.pas"/>
+        <DCCReference Include="Ned.LogView.pas">
+            <Form>LogView</Form>
+            <FormType>fmx</FormType>
+            <DesignClass>TFrame</DesignClass>
+        </DCCReference>
+        <DCCReference Include="Ned.Logging.pas"/>
+        <DCCReference Include="Ned.Builder.pas"/>
+        <DCCReference Include="Ned.TrainingView.pas">
+            <Form>TrainingView</Form>
+            <FormType>fmx</FormType>
+            <DesignClass>TFrame</DesignClass>
+        </DCCReference>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
