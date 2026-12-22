@@ -1,4 +1,5 @@
 object NodeView: TNodeView
+  ClipChildren = True
   Size.Width = 852.000000000000000000
   Size.Height = 520.000000000000000000
   Size.PlatformDefault = False
@@ -7,15 +8,23 @@ object NodeView: TNodeView
   OnMouseUp = FrameMouseUp
   OnMouseWheel = FrameMouseWheel
   OnMouseLeave = FrameMouseLeave
+  object NodeMenu: TPopupMenu
+    Left = 416
+    Top = 248
+  end
+  object pbGrid: TPaintBox
+    Align = Client
+    HitTest = False
+    Size.Width = 852.000000000000000000
+    Size.Height = 520.000000000000000000
+    Size.PlatformDefault = False
+    OnPaint = pbGridPaint
+  end
   object Layout: TLayout
     Size.Width = 852.000000000000000000
     Size.Height = 520.000000000000000000
     Size.PlatformDefault = False
     TabOrder = 2
-  end
-  object NodeMenu: TPopupMenu
-    Left = 416
-    Top = 248
   end
   object ActionList1: TActionList
     Left = 496

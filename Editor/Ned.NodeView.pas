@@ -10,7 +10,7 @@ uses
   Spring.Collections, FMX.Menus, System.Actions, FMX.ActnList, FMX.Layouts,
   FMX.Objects,
   Ned.Node.Pin,
-  Ned.Node.Connection;
+  Ned.Node.Connection, FMX.ExtCtrls;
 
 type
   TDragKind = (dkSelect, dkMove, dkWire, dkNode);
@@ -20,6 +20,7 @@ type
     ActionList1: TActionList;
     actDelete: TAction;
     Layout: TLayout;
+    pbGrid: TPaintBox;
     procedure actDeleteExecute(Sender: TObject);
     procedure FrameMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Single);
@@ -29,6 +30,7 @@ type
     procedure FrameMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Single);
     procedure FrameMouseWheel(Sender: TObject; Shift: TShiftState;
       WheelDelta: Integer; var Handled: Boolean);
+    procedure pbGridPaint(Sender: TObject; Canvas: TCanvas);
   private
     { Private declarations }
     FNodes: IList<TNode>;
@@ -135,12 +137,27 @@ end;
 procedure TNodeView.Connect(AFromPin, AToPin: TPin);
 var
   LConnection: TNodeConnection;
+  LFrom, LTo: TPin;
 begin
   LConnection := TNodeConnection.Create(Layout);
-  LConnection.FromNode := AFromPin.Owner as TNode;
-  LConnection.FromPin := AFromPin;
-  LConnection.ToNode := AToPin.Owner as TNode;
-  LConnection.ToPin := AToPin;
+  //ensure we always connect from output to input
+  case AFromPin.Direction of
+    pdOutput:
+    begin
+      LFrom := AFromPin;
+      LTo := AToPin;
+    end;
+    pdInput:
+    begin
+      LFrom := AToPin;
+      LTo := AFromPin;
+    end;
+  end;
+
+  LConnection.FromNode := LFrom.Owner as TNode;
+  LConnection.FromPin := LFrom;
+  LConnection.ToNode := LTo.Owner as TNode;
+  LConnection.ToPin := LTo;
   FConnections.Add(LConnection);
   FConnectionsByNode.Add(LConnection.FromNode, LConnection);
   FConnectionsByNode.Add(LConnection.ToNode, LConnection);
@@ -258,7 +275,11 @@ begin
         end;
         FSelectionRectangle.SetBounds(LX, LY, LWidth, LHeight);
       end;
-      dkMove: Layout.Position.Point := PointF(FLayoutStart.X + (X - FMouseStart.X), FLayoutStart.Y + (Y - FMouseStart.Y));
+      dkMove:
+      begin
+        Layout.Position.Point := PointF(FLayoutStart.X + (X - FMouseStart.X), FLayoutStart.Y + (Y - FMouseStart.Y));
+        pbGrid.Repaint;
+      end;
       dkWire:
       begin
         FLiveWire.Visible := True;
@@ -348,6 +369,7 @@ begin
   LLayoutStart := (LMouseStart - Layout.Position.Point) / LOldZoom;
   Layout.Scale.Point := PointF(LNewZoom, LNewZoom);
   Layout.Position.Point := LMouseStart - (LLayoutStart * LNewZoom);
+  pbGrid.Repaint;
 end;
 
 function TNodeView.GetConnections: IReadOnlyCollection<TNodeConnection>;
@@ -453,6 +475,78 @@ begin
     if (LConnection.FromPin = AToPin) and (LConnection.ToPin = AToPin) then
       Exit(True);
   Result := False;
+end;
+
+procedure TNodeView.pbGridPaint(Sender: TObject; Canvas: TCanvas);
+const
+  CGridStep = 25.0;      // Base cell size in unscaled Layout units
+  CMajorEvery = 5;       // Major line every 5 cells (125 units)
+  CLineColor = $FF202226;
+  CMajorLineColor = $FF282B30;
+  CBackground = $FF18191C;
+var
+  LZoom, LScaledStep, LMajorStep: Single;
+  LOffsetX, LOffsetY: Single;
+  LStartX, LStartY, X, Y: Single;
+  LIndex: Integer;
+begin
+  // 1. Fill dark workspace background
+  Canvas.Fill.Kind := TBrushKind.Solid;
+  Canvas.Fill.Color := CBackground;
+  Canvas.FillRect(pbGrid.LocalRect, 0, 0, AllCorners, 1.0);
+
+  LZoom := Layout.Scale.X;
+  if LZoom <= 0.01 then
+    Exit;
+
+  LScaledStep := CGridStep * LZoom;
+  LMajorStep := LScaledStep * CMajorEvery;
+
+  Canvas.Stroke.Kind := TBrushKind.Solid;
+  Canvas.Stroke.Thickness := 1.0;
+
+  // 2. Draw minor grid lines (skip if zoomed out so far that lines crowd together)
+  if LScaledStep >= 6.0 then
+  begin
+    Canvas.Stroke.Color := CLineColor;
+
+    // Modulo keeps drawing strictly limited to the visible viewport
+    LOffsetX := Layout.Position.X - Floor(Layout.Position.X / LScaledStep) * LScaledStep;
+    LOffsetY := Layout.Position.Y - Floor(Layout.Position.Y / LScaledStep) * LScaledStep;
+
+    X := LOffsetX;
+    while X < pbGrid.Width do
+    begin
+      Canvas.DrawLine(PointF(X, 0), PointF(X, pbGrid.Height), 1.0);
+      X := X + LScaledStep;
+    end;
+
+    Y := LOffsetY;
+    while Y < pbGrid.Height do
+    begin
+      Canvas.DrawLine(PointF(0, Y), PointF(pbGrid.Width, Y), 1.0);
+      Y := Y + LScaledStep;
+    end;
+  end;
+
+  // 3. Draw major grid lines
+  Canvas.Stroke.Color := CMajorLineColor;
+  LOffsetX := Layout.Position.X - Floor(Layout.Position.X / LMajorStep) * LMajorStep;
+  LOffsetY := Layout.Position.Y - Floor(Layout.Position.Y / LMajorStep) * LMajorStep;
+
+  X := LOffsetX;
+  while X < pbGrid.Width do
+  begin
+    Canvas.DrawLine(PointF(X, 0), PointF(X, pbGrid.Height), 1.0);
+    X := X + LMajorStep;
+  end;
+
+  Y := LOffsetY;
+  while Y < pbGrid.Height do
+  begin
+    Canvas.DrawLine(PointF(0, Y), PointF(pbGrid.Width, Y), 1.0);
+    Y := Y + LMajorStep;
+  end;
 end;
 
 procedure TNodeView.RegisterNodeClass(const ATitle: string; AClass: TNodeClass);

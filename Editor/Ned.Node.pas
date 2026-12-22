@@ -72,6 +72,9 @@ uses
   Ned.Utils,
   FMX.Text;
 
+const
+  CNormalOutline = $FF45484E;
+
 {$R *.fmx}
 
 function TNode.AddArrayInput(const ATitle: string;
@@ -100,6 +103,7 @@ begin
   LText.Text := AText;
   LText.HitTest := False;
   LText.AutoSize := True;
+  LText.Color := $FFC8CDD5;
   PlaceControl(LText);
 end;
 
@@ -218,9 +222,9 @@ begin
   end
   else
   begin
-    bgRect.Stroke.Color := TAlphaColors.Black;
+    bgRect.Stroke.Color := CNormalOutline;
     bgRect.Stroke.Thickness := 1;
-    titleRect.Stroke.Color := TAlphaColors.Black;
+    titleRect.Stroke.Color := CNormalOutline;
     titleRect.Stroke.Thickness := 1;
   end;
 end;

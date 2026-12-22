@@ -5,12 +5,13 @@ object Node: TNode
   object bgRect: TRectangle
     Align = Client
     Corners = [BottomLeft, BottomRight]
-    Fill.Color = claDimgray
+    Fill.Color = xFF2F3238
     HitTest = False
     Sides = [Left, Bottom, Right]
     Size.Width = 204.000000000000000000
     Size.Height = 39.000000000000000000
     Size.PlatformDefault = False
+    Stroke.Color = xFF45484E
     XRadius = 10.000000000000000000
     YRadius = 10.000000000000000000
     object lPinsLeft: TLayout
@@ -39,11 +40,13 @@ object Node: TNode
   object titleRect: TRectangle
     Align = Top
     Corners = [TopLeft, TopRight]
+    Fill.Color = claDimgray
     HitTest = False
     Sides = [Top, Left, Right]
     Size.Width = 204.000000000000000000
     Size.Height = 25.000000000000000000
     Size.PlatformDefault = False
+    Stroke.Color = xFF45484E
     XRadius = 10.000000000000000000
     YRadius = 10.000000000000000000
     object Title: TText
@@ -54,6 +57,7 @@ object Node: TNode
       Size.PlatformDefault = False
       Text = 'Title'
       TextSettings.Font.StyleExt = {00070000000000000004000000}
+      TextSettings.FontColor = claWhite
     end
   end
 end
