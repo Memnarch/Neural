@@ -11,7 +11,7 @@ uses
   Ned.LogView,
   Neural.Network,
   Ned.Logging,
-  Ned.TrainingView;
+  Ned.TrainingChart;
 
 type
   TNedMain = class(TForm)
@@ -47,7 +47,7 @@ type
     { Private declarations }
     FView: TNodeView;
     FLog: TLogView;
-    FTrainingView: TTrainingView;
+    FTrainingView: TTrainingChart;
     FCurrentFile: string;
     FNetwork: TNeuralNetwork;
     function CreateStorage: TNodeViewStorage;
@@ -128,7 +128,7 @@ begin
   FLog := TLogView.Create(Self);
   FLog.Align := TAlignLayout.Left;
   FLog.Parent := pnlBottom;
-  FTrainingView := TTrainingView.Create(Self);
+  FTrainingView := TTrainingChart.Create(Self);
   FTrainingView.Align := TAlignLayout.Client;
   FTrainingView.Parent := pnlBottom;
   FView := TNodeView.Create(Self);

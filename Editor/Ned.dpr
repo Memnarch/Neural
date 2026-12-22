@@ -31,7 +31,7 @@ uses
   Ned.LogView in 'Ned.LogView.pas' {LogView: TFrame},
   Ned.Logging in 'Ned.Logging.pas',
   Ned.Builder in 'Ned.Builder.pas',
-  Ned.TrainingView in 'Ned.TrainingView.pas' {TrainingView: TFrame};
+  Ned.TrainingChart in 'Ned.TrainingChart.pas';
 
 {$R *.res}
 
