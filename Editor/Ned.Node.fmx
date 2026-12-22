@@ -1,6 +1,6 @@
 object Node: TNode
   Size.Width = 204.000000000000000000
-  Size.Height = 124.000000000000000000
+  Size.Height = 64.000000000000000000
   Size.PlatformDefault = False
   object bgRect: TRectangle
     Align = Client
@@ -9,14 +9,14 @@ object Node: TNode
     HitTest = False
     Sides = [Left, Bottom, Right]
     Size.Width = 204.000000000000000000
-    Size.Height = 99.000000000000000000
+    Size.Height = 39.000000000000000000
     Size.PlatformDefault = False
     XRadius = 10.000000000000000000
     YRadius = 10.000000000000000000
     object lPinsLeft: TLayout
       Align = Left
       Size.Width = 50.000000000000000000
-      Size.Height = 99.000000000000000000
+      Size.Height = 39.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 0
     end
@@ -24,9 +24,16 @@ object Node: TNode
       Align = Right
       Position.X = 154.000000000000000000
       Size.Width = 50.000000000000000000
-      Size.Height = 99.000000000000000000
+      Size.Height = 39.000000000000000000
       Size.PlatformDefault = False
       TabOrder = 1
+    end
+    object lContent: TLayout
+      Align = Client
+      Size.Width = 104.000000000000000000
+      Size.Height = 39.000000000000000000
+      Size.PlatformDefault = False
+      TabOrder = 2
     end
   end
   object titleRect: TRectangle

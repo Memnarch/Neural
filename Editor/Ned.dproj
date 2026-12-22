@@ -151,6 +151,19 @@
         <DCCReference Include="Ned.Project.pas"/>
         <DCCReference Include="Ned.Types.pas"/>
         <DCCReference Include="Ned.NodeView.Storage.pas"/>
+        <DCCReference Include="..\Neural.Image.pas"/>
+        <DCCReference Include="..\Neural.Layers.Conv.pas"/>
+        <DCCReference Include="..\Neural.Layers.Dense.pas"/>
+        <DCCReference Include="..\Neural.Layers.pas"/>
+        <DCCReference Include="..\Neural.Layers.Pooling.pas"/>
+        <DCCReference Include="..\Neural.Math.pas"/>
+        <DCCReference Include="..\Neural.Network.pas"/>
+        <DCCReference Include="..\Neural.pas"/>
+        <DCCReference Include="..\Neural.Scheduler.pas"/>
+        <DCCReference Include="..\Neural.Scheduler.Threaded.pas"/>
+        <DCCReference Include="..\Neural.Optimizer.pas"/>
+        <DCCReference Include="Ned.Neural.Nodes.pas"/>
+        <DCCReference Include="Ned.Neural.Types.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

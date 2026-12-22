@@ -31,7 +31,8 @@ type
 implementation
 
 uses
-  Ned.Utils;
+  Ned.Utils,
+  Ned.Theme;
 
 { TNodeConnection }
 
@@ -42,6 +43,7 @@ begin
   FWire.HitTest := False;
   FWire.SendToBack;
   FWire.Stroke.Thickness := 2;
+  FWire.Stroke.Color := TTheme.WireColor;
   FWire.Parent := AParent;
   FParent := AParent;
 end;

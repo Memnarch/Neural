@@ -12,12 +12,6 @@ uses
 type
   TNedMain = class(TForm)
     StyleBook1: TStyleBook;
-    MainMenu1: TMainMenu;
-    MenuItem1: TMenuItem;
-    MenuItem2: TMenuItem;
-    MenuItem3: TMenuItem;
-    MenuItem4: TMenuItem;
-    MenuItem5: TMenuItem;
     ActionList1: TActionList;
     actOpen: TAction;
     actSave: TAction;
@@ -25,13 +19,20 @@ type
     odOpen: TOpenDialog;
     sdSave: TSaveDialog;
     actNew: TAction;
+    MenuBar1: TMenuBar;
+    MenuItem1: TMenuItem;
+    MenuItem3: TMenuItem;
+    MenuItem4: TMenuItem;
+    MenuItem5: TMenuItem;
     MenuItem6: TMenuItem;
+    MenuItem7: TMenuItem;
+    actExit: TAction;
     procedure FormClose(Sender: TObject; var Action: TCloseAction);
     procedure actSaveExecute(Sender: TObject);
     procedure actOpenExecute(Sender: TObject);
     procedure actSaveAsExecute(Sender: TObject);
     procedure actNewExecute(Sender: TObject);
-    procedure MenuItem5Click(Sender: TObject);
+    procedure actExitExecute(Sender: TObject);
   private
     { Private declarations }
     FView: TNodeView;
@@ -53,7 +54,9 @@ uses
   Ned.Project,
   Ned.Node,
   Ned.Types,
-  System.IOUtils;
+  System.IOUtils,
+  Ned.Neural.Nodes,
+  Ned.Neural.Types;
 
 {$R *.fmx}
 
@@ -62,9 +65,15 @@ const
 
 { TForm1 }
 
+procedure TNedMain.actExitExecute(Sender: TObject);
+begin
+  Self.Close;
+end;
+
 procedure TNedMain.actNewExecute(Sender: TObject);
 begin
   FView.Clear;
+  FView.AddNode(TStartNode.Create(nil));
 end;
 
 procedure TNedMain.actOpenExecute(Sender: TObject);
@@ -99,14 +108,23 @@ begin
   FView := TNodeView.Create(Self);
   FView.Align := TAlignLayout.Client;
   FView.Parent := Self;
+  FView.RegisterNodeClass('Convolution Layer', TConvolutionNode);
+  FView.RegisterNodeClass('Dense Layer', TDenseNode);
+  FView.RegisterNodeClass('Pooling Layer', TPoolingNode);
+  FView.RegisterNodeClass('Network Start', TStartNode);
   if TFile.Exists(CAutoSave) then
-    LoadFromFile(CAutoSave);
+    LoadFromFile(CAutoSave)
+  else
+    actNew.Execute;
 end;
 
 function TNedMain.CreateStorage: TNodeViewStorage;
 begin
   Result := TNodeViewStorage.Create();
-  Result.RegisterClass(TNode, TNodeData);
+  Result.RegisterClass(TConvolutionNode, TConvolutionLayerData);
+  Result.RegisterClass(TDenseNode, TDenseLayerData);
+  Result.RegisterClass(TPoolingNode, TPoolingLayerData);
+  Result.RegisterClass(TStartNode, TStartNodeData);
 end;
 
 procedure TNedMain.FormClose(Sender: TObject; var Action: TCloseAction);
@@ -128,11 +146,6 @@ begin
     LProject.Free;
     LStorage.Free;
   end;
-end;
-
-procedure TNedMain.MenuItem5Click(Sender: TObject);
-begin
-  Self.Close;
 end;
 
 procedure TNedMain.SaveToFile(const AFile: string);

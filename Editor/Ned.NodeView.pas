@@ -16,12 +16,10 @@ type
   TDragKind = (dkSelect, dkMove, dkWire, dkNode);
 
   TNodeView = class(TFrame)
-    EditMenu: TPopupMenu;
-    MenuItem1: TMenuItem;
+    NodeMenu: TPopupMenu;
     ActionList1: TActionList;
     actDelete: TAction;
     Layout: TLayout;
-    procedure MenuItem1Click(Sender: TObject);
     procedure actDeleteExecute(Sender: TObject);
     procedure FrameMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Single);
@@ -46,6 +44,8 @@ type
     FLiveWireStart: TPointF;
     FConnections: IList<TNodeConnection>;
     FConnectionsByNode: IMultiMap<TNode, TNodeConnection>;
+    FNodeClasses: IList<TNodeClass>;
+    FAutoConnectNode: Boolean;
     procedure HandleNodeMouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Single);
     procedure HandeNodesChanged(Sender: TObject; const Item: TNode; Action: TCollectionChangedAction);
@@ -58,8 +58,9 @@ type
     procedure UpdateAllConnections;
     function GetConnections: IReadOnlyCollection<TNodeConnection>;
     function GetNodes: IReadOnlyCollection<TNode>;
-    function GetConnectionsByNode(
-      ANode: TNode): IReadOnlyCollection<TNodeConnection>;
+    function GetConnectionsByNode(ANode: TNode): IReadOnlyCollection<TNodeConnection>;
+    procedure HandleAddNode(Sender: TObject);
+    procedure ShowNodeMenu(X, Y: Single);
   public
     constructor Create(Owner: TComponent); override;
     destructor Destroy; override;
@@ -69,6 +70,7 @@ type
     procedure DeleteNode(ANode: TNode);
     procedure Connect(AFromPin, AToPin: TPin);
     procedure Clear;
+    procedure RegisterNodeClass(const ATitle: string; AClass: TNodeClass);
     property Selection: IList<TNode> read FSelection;
     property Nodes: IReadOnlyCollection<TNode> read GetNodes;
     property Connections: IReadOnlyCollection<TNodeConnection> read GetConnections;
@@ -150,6 +152,7 @@ begin
   inherited;
   FNodes := TCollections.CreateObjectList<TNode>();
   FNodes.OnChanged.Add(HandeNodesChanged);
+  FNodeClasses := TCollections.CreateList<TNodeClass>;
   FSelection := TCollections.CreateObjectList<TNode>(False);
   FSelection.OnChanged.Add(HandeSelectionChanged);
 
@@ -168,6 +171,7 @@ begin
   FLiveWire.Visible := False;
   FLiveWire.HitTest := False;
   FLiveWire.Stroke.Thickness := 2;
+  FLiveWire.Stroke.Color := TTheme.WireColor;
   FLiveWire.SendToBack;
   FLiveWire.Parent := Layout;
 end;
@@ -276,7 +280,6 @@ procedure TNodeView.FrameMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Single);
 var
   LWasMoved: Boolean;
-  LPosition: TPointF;
   LRect: TRectF;
   LPin: TPin;
   LNode: TNode;
@@ -291,8 +294,7 @@ begin
 
   if not LWasMoved and (Button = TMouseButton.mbRight) then
   begin
-    LPosition := Self.LocalToScreen(PointF(X, Y));
-    EditMenu.Popup(LPosition.X, LPosition.Y);
+    ShowNodeMenu(X, Y);
   end;
 
   if (Button = TMouseButton.mbLeft) and (FDragKind = dkSelect) and LWasMoved then
@@ -306,14 +308,15 @@ begin
 
   if (Button = TMouseButton.mbLeft) and (FDragKind = dkWire) then
   begin
-    FLiveWire.Visible := False;
     if TryGetPinAt(Self.LocalToScreen(PointF(X, Y)), LPin, LNode) then
     begin
       if (FFromNode <> LNode) and (FFromPin.Direction <> LPin.Direction) and not NodeHasConnection(FFromNode, LPin) then
       begin
         Connect(FFromPin, LPin);
       end;
-    end;
+    end
+    else
+      ShowNodeMenu(X, Y);
   end;
 end;
 
@@ -387,6 +390,32 @@ begin
   end;
 end;
 
+procedure TNodeView.HandleAddNode(Sender: TObject);
+var
+  LNode: TNode;
+  LTarget: TPin;
+  LPos: TPointF;
+begin
+  LNode := FNodeClasses[(Sender as TMenuItem).Tag].Create(nil);
+  AddNodeAtCursor(LNode);
+  if FAutoConnectNode then
+  begin
+    LTarget := nil;
+    case FFromPin.Direction of
+      pdInput: LTarget := LNode.OutputPins.FirstOrDefault;
+      pdOutput: LTarget := LNode.InputPins.FirstOrDefault;
+    end;
+    if Assigned(LTarget) then
+    begin
+      //before connecting, adjust node so the pin we will connect to is under the mouse cursor
+      LPos := LTarget.LocalToScreen(LTarget.Center);
+      LPos := Layout.ScreenToLocal(LPos);
+      LNode.Position.Point := LNode.Position.Point + (LNode.Position.Point - LPos);
+      Connect(FFromPin, LTarget);
+    end;
+  end;
+end;
+
 procedure TNodeView.HandleNodeMouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Single);
 var
@@ -415,11 +444,6 @@ begin
   FFromPin := APin;
 end;
 
-procedure TNodeView.MenuItem1Click(Sender: TObject);
-begin
-  AddNodeAtCursor(TNode.Create(Self));
-end;
-
 function TNodeView.NodeHasConnection(AFrom: TNode; AToPin: TPin): Boolean;
 var
   LConnection: TNodeConnection;
@@ -428,6 +452,27 @@ begin
     if (LConnection.FromPin = AToPin) and (LConnection.ToPin = AToPin) then
       Exit(True);
   Result := False;
+end;
+
+procedure TNodeView.RegisterNodeClass(const ATitle: string; AClass: TNodeClass);
+var
+  LItem: TMenuItem;
+begin
+  LItem := TMenuItem.Create(Self);
+  LItem.Text := ATitle;
+  LItem.Tag := FNodeClasses.Add(AClass);
+  LItem.OnClick := HandleAddNode;
+  NodeMenu.AddObject(LItem);
+end;
+
+procedure TNodeView.ShowNodeMenu;
+var
+  LPosition: TPointF;
+begin
+  FAutoConnectNode := FLiveWire.Visible;
+  LPosition := Self.LocalToScreen(PointF(X, Y));
+  NodeMenu.Popup(LPosition.X, LPosition.Y);
+  FLiveWire.Visible := False;
 end;
 
 function TNodeView.TryGetPinAt(APoint: TPointF; out APin: TPin; out ANode: TNode): Boolean;

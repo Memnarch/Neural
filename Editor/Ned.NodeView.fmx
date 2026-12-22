@@ -13,13 +13,9 @@ object NodeView: TNodeView
     Size.PlatformDefault = False
     TabOrder = 2
   end
-  object EditMenu: TPopupMenu
+  object NodeMenu: TPopupMenu
     Left = 416
     Top = 248
-    object MenuItem1: TMenuItem
-      Text = 'Add test'
-      OnClick = MenuItem1Click
-    end
   end
   object ActionList1: TActionList
     Left = 496

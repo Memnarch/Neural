@@ -8,7 +8,10 @@ uses
   FMX.Controls.Presentation, FMX.Objects, FMX.Layouts,
   Ned.Node.Pin,
   Ned.Types,
-  Spring.Collections;
+  Spring.Collections, Data.Bind.EngExt, Fmx.Bind.DBEngExt,
+  Data.Bind.Components,
+  FMX.ListBox,
+  FMX.NumberBox;
 
 type
   TNode = class;
@@ -20,6 +23,7 @@ type
     Title: TText;
     lPinsLeft: TLayout;
     lPinsRight: TLayout;
+    lContent: TLayout;
   private
     { Private declarations }
     FSelectionColor: TAlphaColor;
@@ -32,8 +36,16 @@ type
     function GetID: string;
     function GetPins: IReadOnlyCollection<TPin>;
     function GetPin(const AID: string): TPin;
+    function GetInputPins: IEnumerable<TPin>;
+    function GetOutputPins: IEnumerable<TPin>;
   protected
+    procedure PlaceControl(AControl: TControl);
+    procedure AddLabel(const AText: string);
     procedure AddPin(const ATitle: string; ADirection: TPinDirection);
+    function AddComboBox(const ATitle: string; const Values: TArray<string>): TComboBox;
+    function AddNumberBox(const ATitle: string; AMin, AMax, ADefault: Integer): TNumberBox;
+    procedure UpdateSize;
+    procedure SetParent(const Value: TFmxObject); override;
   public
     constructor Create(Owner: TComponent); override;
     destructor Destroy; override;
@@ -43,6 +55,8 @@ type
     property IsSelected: Boolean read FIsSelected write SetIsSelected;
     property OnPinPressed: TPinPressedEvent read FOnPinPressed write FOnPinPressed;
     property Pins: IReadOnlyCollection<TPin> read GetPins;
+    property InputPins: IEnumerable<TPin> read GetInputPins;
+    property OutputPins: IEnumerable<TPin> read GetOutputPins;
     property Pin[const AID: string]: TPin read GetPin;
     { Public declarations }
   end;
@@ -53,9 +67,41 @@ implementation
 
 uses
   Ned.Theme,
-  Ned.Utils;
+  Ned.Utils,
+  FMX.Text;
 
 {$R *.fmx}
+
+function TNode.AddComboBox(const ATitle: string; const Values: TArray<string>): TComboBox;
+begin
+  AddLabel(ATitle);
+  Result := TComboBox.Create(Self);
+  Result.Items.AddStrings(Values);
+  Result.ItemIndex := 0;
+  PlaceControl(Result);
+end;
+
+procedure TNode.AddLabel(const AText: string);
+var
+  LText: TText;
+begin
+  LText := TText.Create(Self);
+  LText.Text := AText;
+  LText.HitTest := False;
+  LText.AutoSize := True;
+  PlaceControl(LText);
+end;
+
+function TNode.AddNumberBox(const ATitle: string; AMin, AMax, ADefault: Integer): TNumberBox;
+begin
+  AddLabel(ATitle);
+  Result := TNumberBox.Create(Self);
+  Result.Min := AMin;
+  Result.Max := AMax;
+  Result.ValueType := TNumValueType.Integer;
+  Result.Value := ADefault;
+  PlaceControl(Result);
+end;
 
 procedure TNode.AddPin(const ATitle: string; ADirection: TPinDirection);
 var
@@ -80,8 +126,6 @@ begin
   Name := '';
   FPins := TCollections.CreateObjectList<TPin>(False);
   FSelectionColor := TTheme.GetSelectionColor(Self);
-  AddPin('In', pdInput);
-  AddPin('Out', pdOutput);
 end;
 
 destructor TNode.Destroy;
@@ -95,6 +139,26 @@ begin
   if FID = '' then
     FID := TGuid.NewGuid.ToString();
   Result := FID;
+end;
+
+function TNode.GetInputPins: IEnumerable<TPin>;
+begin
+  Result := Pins.Where(
+    function(const Item: TPin): Boolean
+    begin
+      Result := Item.Direction = pdInput;
+    end
+  );
+end;
+
+function TNode.GetOutputPins: IEnumerable<TPin>;
+begin
+  Result := Pins.Where(
+    function(const Item: TPin): Boolean
+    begin
+      Result := Item.Direction = pdOutput;
+    end
+  );
 end;
 
 function TNode.GetPin(const AID: string): TPin;
@@ -124,6 +188,13 @@ begin
   Position.Point := AData.Position;
 end;
 
+procedure TNode.PlaceControl(AControl: TControl);
+begin
+  AControl.Position.Y := lContent.ControlsCount * 100;
+  AControl.Align := TAlignLayout.Top;
+  AControl.Parent := lContent;
+end;
+
 procedure TNode.SetIsSelected(const Value: Boolean);
 begin
   FIsSelected := Value;
@@ -143,10 +214,34 @@ begin
   end;
 end;
 
+procedure TNode.SetParent(const Value: TFmxObject);
+begin
+  inherited;
+  UpdateSize;
+end;
+
 procedure TNode.StoreTo(AData: TNodeData);
 begin
   AData.ID := ID;
   AData.Position := Position.Point;
+end;
+
+procedure TNode.UpdateSize;
+var
+  i: Integer;
+  LSize: Single;
+const
+  CDefaultPadding = 4;
+begin
+  LSize := CDefaultPadding;
+  for i := 0 to Pred(lContent.ControlsCount) do
+  begin
+    LSize := LSize + lContent.Controls[i].Height + lContent.Controls[i].Margins.Height;
+  end;
+
+  LSize := LSize - lContent.Height;
+  if LSize > 0 then
+    Height := Height + LSize;
 end;
 
 end.

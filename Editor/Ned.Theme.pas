@@ -10,6 +10,8 @@ uses
 type
   TTheme = record
   public
+    const
+      WireColor = TAlphaColors.White;
     class function GetSelectionColor(AControl: TControl): TAlphaColor; static;
   end;
 
