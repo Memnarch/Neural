@@ -12,7 +12,7 @@ uses
   Data.Bind.Components,
   FMX.ListBox,
   FMX.NumberBox,
-  Ned.Ui.ArrayInput;
+  Ned.Ui.ArrayInput, FMX.Effects;
 
 type
   TNode = class;
@@ -25,6 +25,7 @@ type
     lPinsLeft: TLayout;
     lPinsRight: TLayout;
     lContent: TLayout;
+    ShadowEffect1: TShadowEffect;
   private
     { Private declarations }
     FSelectionColor: TAlphaColor;
@@ -103,7 +104,7 @@ begin
   LText.Text := AText;
   LText.HitTest := False;
   LText.AutoSize := True;
-  LText.Color := $FFC8CDD5;
+  LText.Color := TAlphaColors.White;// $FFC8CDD5;
   PlaceControl(LText);
 end;
 

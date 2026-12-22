@@ -481,9 +481,9 @@ procedure TNodeView.pbGridPaint(Sender: TObject; Canvas: TCanvas);
 const
   CGridStep = 25.0;      // Base cell size in unscaled Layout units
   CMajorEvery = 5;       // Major line every 5 cells (125 units)
-  CLineColor = $FF202226;
-  CMajorLineColor = $FF282B30;
-  CBackground = $FF18191C;
+  CLineColor = $FF2B2E33;
+  CMajorLineColor = $FF34383E;
+  CBackground = $FF222428;
 var
   LZoom, LScaledStep, LMajorStep: Single;
   LOffsetX, LOffsetY: Single;

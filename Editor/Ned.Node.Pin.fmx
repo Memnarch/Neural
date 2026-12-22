@@ -11,7 +11,7 @@ object Pin: TPin
     Size.Height = 20.000000000000000000
     Size.PlatformDefault = False
     Text = 'Caption'
-    TextSettings.FontColor = xFFC8CDD5
+    TextSettings.FontColor = claWhite
   end
   object PinSurface: TCircle
     Size.Width = 14.000000000000000000
