@@ -1,0 +1,70 @@
+unit Neural.Trainer;
+
+interface
+
+uses
+  Neural,
+  Neural.Network;
+
+type
+  TEpochProgression = reference to procedure(ACurrentEpoche: Integer; const ALoss: Single);
+
+  TNetworkTrainer = class
+  private
+    FLoss: TLoss;
+    FOnEpochProgression: TEpochProgression;
+  public
+    constructor Create(const ALoss: TLoss);
+    procedure Train(ANetwork: TNeuralNetwork; const AData: TArray<TArray<Single>>; const AExpected: TArray<TArray<Single>>; AEpochs: Integer = 1000; ALearningRate: Single = 0.01);
+    property OnEpochProgression: TEpochProgression read FOnEpochProgression write FOnEpochProgression;
+    property Loss: TLoss read FLoss;
+  end;
+
+implementation
+
+uses
+  System.Math,
+  Spring.Collections;
+
+{ TNetworkTrainer }
+
+constructor TNetworkTrainer.Create(const ALoss: TLoss);
+begin
+  inherited Create();
+  FLoss := ALoss;
+end;
+
+procedure TNetworkTrainer.Train(ANetwork: TNeuralNetwork; const AData, AExpected: TArray<TArray<Single>>; AEpochs: Integer; ALearningRate: Single);
+var
+  i, k, LIndex: Integer;
+  LResults: TArray<Single>;
+  LPartialDerived: TArray<Single>;
+  LLoss: Single;
+  LUpdateSteps: Integer;
+  LIndices: IList<Integer>;
+  LRandom: IEnumerable<Integer>;
+begin
+  LUpdateSteps := Max(1, AEpochs div 100);
+  LIndices := TCollections.CreateList<Integer>;
+  for i := Low(AData) to High(AData) do
+    LIndices.Add(i);
+
+  for i := 1 to AEpochs do
+  begin
+    LLoss := 0;
+    LRandom := LIndices.Shuffled;
+    for k := Low(AData) to High(AData) do
+    begin
+      LIndex := LRandom.ElementAt(k);
+      LResults := ANetwork.FeedForward(AData[LIndex]);
+      LLoss := LLoss + FLoss.Run(AExpected[LIndex], LResults);
+      LPartialDerived := FLoss.Derive(AExpected[LIndex], LResults);
+      ANetwork.Backpropagade(ALearningRate, LPartialDerived);
+    end;
+    LLoss := LLoss / Length(AData);
+    if ((i mod LUpdateSteps) = 0) and Assigned(FOnEpochProgression) then
+      FOnEpochProgression(i, LLoss);
+  end;
+end;
+
+end.
