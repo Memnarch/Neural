@@ -48,7 +48,7 @@ begin
     procedure(Index: Integer)
     begin
       FBackPropagationBuffer[Index].FillZero;
-      RunNodeBackwards(FLastOutput[Index], AGradients[Index], ALearningRate, FWeights[Index], FBiases[Index], FBackPropagationBuffer[Index]);
+      RunNodeBackwards(FLastFeedForward[Index], AGradients[Index], ALearningRate, FWeights[Index], FBiases[Index], FBackPropagationBuffer[Index]);
     end
   );
 
