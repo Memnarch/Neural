@@ -37,8 +37,16 @@ begin
 end;
 
 function Sigmoid(const Value: Single): Single;
+const
+  CLimit = 80.0;
+  CNegLimit = -80.0;
 begin
-  Result := 1 / (1 + Exp(-Value));
+  if Value > CLimit then
+    Result := 1.0
+  else if Value < CNegLimit then
+    Result := 0
+  else
+    Result := 1 / (1 + Exp(-Value));
 end;
 
 function DerivedSigmoid(const Value: Single): Single;
