@@ -169,7 +169,7 @@ end;
 { TLoss }
 
 const
-  EPSILON = 1e-7;
+  EPSILON = 1e-4;
 
 function BCE(const AExpected, ACalculated: TArray<Single>): Single;
 var
