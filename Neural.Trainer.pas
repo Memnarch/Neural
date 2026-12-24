@@ -34,7 +34,7 @@ begin
   FLoss := ALoss;
 end;
 
-procedure TNetworkTrainer.Train(ANetwork: TNeuralNetwork; const AData, AExpected: TArray<TArray<Single>>; AEpochs: Integer; ALearningRate: Single);
+procedure TNetworkTrainer.Train(ANetwork: TNeuralNetwork; const AData, AExpected: TArray<TArray<Single>>; AEpochs: Integer);
 var
   i, k, LIndex: Integer;
   LResults: TArray<Single>;
@@ -59,7 +59,7 @@ begin
       LResults := ANetwork.FeedForward(AData[LIndex]);
       LLoss := LLoss + FLoss.Run(AExpected[LIndex], LResults);
       LPartialDerived := FLoss.Derive(AExpected[LIndex], LResults);
-      ANetwork.Backpropagade(ALearningRate, LPartialDerived);
+      ANetwork.Backpropagade(LPartialDerived);
     end;
     LLoss := LLoss / Length(AData);
     if ((i mod LUpdateSteps) = 0) and Assigned(FOnEpochProgression) then

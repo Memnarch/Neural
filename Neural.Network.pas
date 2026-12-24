@@ -5,7 +5,8 @@ interface
 uses
   Neural,
   Neural.Layers,
-  Neural.Scheduler;
+  Neural.Scheduler,
+  Neural.Optimizer;
 
 type
   TOnLayerFinished = reference to procedure(Index: Integer; ALayer: TNeuralLayer; const AOutput: TArray<Single>);
@@ -14,6 +15,7 @@ type
   private
     FScheduler: IScheduler;
     FOnLayerDone: TOnLayerFinished;
+    FOptimizer: TOptimizerFunc;
   protected
     FLayers: TArray<TNeuralLayer>;
     FLongestLayer: Integer;
@@ -23,9 +25,10 @@ type
     destructor Destroy; override;
     procedure Build(const AInput: TShape; const ALayers: TArray<TNeuralLayer>);
     function FeedForward(const AValues: TArray<Single>): TArray<Single>;
-    procedure Backpropagade(const ALearningRate: Single; const APartialDerived: TArray<Single>);
+    procedure Backpropagade(const APartialDerived: TArray<Single>);
     property OnLayerDone: TOnLayerFinished read FOnLayerDone write FOnLayerDone;
     property Scheduler: IScheduler read FScheduler write FScheduler;
+    property Optimizer: TOptimizerFunc read FOptimizer write FOptimizer;
   end;
 
 implementation
@@ -38,14 +41,14 @@ uses
 
 { TNeuralNetwork }
 
-procedure TNeuralNetwork.Backpropagade(const ALearningRate: Single; const APartialDerived: TArray<Single>);
+procedure TNeuralNetwork.Backpropagade(const APartialDerived: TArray<Single>);
 var
   i: Integer;
   LGradient: TArray<Single>;
 begin
   LGradient := APartialDerived;
   for i := High(FLayers) downto Low(FLayers) do
-    LGradient := FLayers[i].Backpropagade(LGradient, ALearningRate);
+    LGradient := FLayers[i].Backpropagade(LGradient);
 end;
 
 procedure TNeuralNetwork.Build(const AInput: TShape; const ALayers: TArray<TNeuralLayer>);
@@ -60,6 +63,7 @@ begin
   for LLayer in FLayers do
   begin
     LLayer.Scheduler := FScheduler;
+    LLayer.Optimizer := FOptimizer;
     LLayer.InputShape := LPrevOutput;
     LLayer.Build;
     LPrevOutput := LLayer.OutputShape;

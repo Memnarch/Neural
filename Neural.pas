@@ -31,6 +31,7 @@ type
     function Ref(X: Integer): PSingle; overload; inline;
     function Ref(X, Y: Integer): PSingle; overload; inline;
     function Ref(X, Y, Z: Integer): PSingle; overload; inline;
+    property Shape: TShape read FShape;
   end;
 
   TNums = packed record

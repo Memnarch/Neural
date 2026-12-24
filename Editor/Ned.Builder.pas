@@ -11,7 +11,9 @@ uses
   Ned.Types,
   Spring.Collections,
   Neural.Layers,
-  Neural;
+  Neural,
+  Neural.Scheduler,
+  Neural.Optimizer;
 
 
 type
@@ -26,7 +28,7 @@ type
     function GetActivation(AKind: TActivationKind): TActivation;
     function GetInitializer(AKind: TInitializerKind): TInitializerFunc;
   public
-    function Execute(const AProject: TNedProject): TNeuralNetwork;
+    function Execute(const AProject: TNedProject; const AScheduler: IScheduler; AOptimizer: TOptimizerFunc): TNeuralNetwork;
     property Logger: TLogger read FLogger write FLogger;
   end;
 
@@ -89,7 +91,7 @@ begin
     raise EBuilder.Create('Unexpected Nodeclass ' + ANode.ClassName);
 end;
 
-function TNetworkBuilder.Execute(const AProject: TNedProject): TNeuralNetwork;
+function TNetworkBuilder.Execute(const AProject: TNedProject; const AScheduler: IScheduler; AOptimizer: TOptimizerFunc): TNeuralNetwork;
 var
   LStart: TStartNodeData;
   LLayers: IList<TNeuralLayer>;
@@ -103,6 +105,8 @@ begin
       if LLayers.Any then
       begin
         Result := TNeuralNetwork.Create();
+        Result.Scheduler := AScheduler;
+        Result.Optimizer := AOptimizer;
         Result.Build(LStart.Shape, LLayers.ToArray);
         LLayers.ExtractRange(LLayers.ToArray);
       end

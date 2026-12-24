@@ -19,7 +19,7 @@ type
     constructor Create(const ASize: TSize); reintroduce;
     procedure Build; override;
     function FeedForward(const Input: TArray<Single>): TArray<Single>; override;
-    function Backpropagade(const AGradients: TArray<Single>; const ALearningRate: Single): TArray<System.Single>; override;
+    function Backpropagade(const AGradients: TArray<Single>): TArray<System.Single>; override;
   end;
 
 implementation
@@ -28,8 +28,7 @@ implementation
 
 { TMaxPoolingLayer }
 
-function TMaxPoolingLayer.Backpropagade(const AGradients: TArray<Single>;
-  const ALearningRate: Single): TArray<System.Single>;
+function TMaxPoolingLayer.Backpropagade(const AGradients: TArray<Single>): TArray<System.Single>;
 var
   i, k, m: Integer;
   LInput, LOutput, LLastOutput, LGradients: TNums;

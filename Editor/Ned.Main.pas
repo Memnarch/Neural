@@ -188,7 +188,7 @@ begin
   try
     LStorage.SaveView(FView, LProject);
     LBuilder.Logger := FLog.Add;
-    FNetwork := LBuilder.Execute(LProject);
+    FNetwork := LBuilder.Execute(LProject, nil, TOptimizers.SGD(0.001));
     Result := Assigned(FNetwork);
     if Result then
       FLog.Add(lkMessage, 'Success')

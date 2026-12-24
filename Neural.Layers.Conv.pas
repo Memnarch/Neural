@@ -14,24 +14,28 @@ type
     FKernelSize: TShape;
     FFilterCount: Integer;
     FFilters: TArray<TNums>;
+    FFilterGradients: TArray<TNums>;
+    FBias: TArray<Single>;
+    FBiasGradients: TArray<Single>;
     FLastInput: TNums;
     FLastOutput: TNums;
     FLastBackpropagade: TNums;
     procedure ApplyKernel(X, Y, Z: Integer; const Input, Target: PNums);
-    procedure DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; const AKernel, AInput, ATargetGradients: TNums);
+    procedure DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; var AKernelGradients: TNumView; const AInput, ATargetGradients: TNums);
     procedure RaiseInvalidShape;
   public
     constructor Create(AFilters: Integer; AKernelSize: TShape; const AActivation: TActivation; const AWeightInitializer: TInitializerFunc = nil); reintroduce;
     procedure Build; override;
     function FeedForward(const Input: TArray<Single>): TArray<Single>; override;
-    function Backpropagade(const AGradients: TArray<Single>; const ALearningRate: Single): TArray<Single>; override;
+    function Backpropagade(const AGradients: TArray<Single>): TArray<Single>; override;
   end;
 
 
 implementation
 
 uses
-  SysUtils;
+  SysUtils,
+  Winapi.Windows;
 
 { TConv2D }
 
@@ -44,9 +48,9 @@ var
   i, k, f: Integer;
   LKernels: TNums;
   LKernel: TNumView;
-  LInputRef, LKernelRef: PSingle;
+  LInputRef, LKernelRef: System.PSingle;
 begin
-  LVal := 0;
+  LVal := FBias[Z];
   LKernels := FFilters[Z];
   for f := 0 to Pred(LKernels.Shape.Depth) do
   begin
@@ -62,46 +66,62 @@ begin
   Target^[X, Y, Z] := FActivation.Run(LVal);
 end;
 
-function TConv2D.Backpropagade(const AGradients: TArray<Single>;
-  const ALearningRate: Single): TArray<Single>;
+function TConv2D.Backpropagade(const AGradients: TArray<Single>): TArray<Single>;
 var
   LGradients: TNums;
+  f: Integer;
+  LDerivedBias: Single;
+  i, k: Integer;
+  LGradientRef, LOutputRef: System.PSingle;
 begin
   FLastBackpropagade.FillZero;
   LGradients := TNums.Create(FOutputShape, AGradients);
+
+  for f := 0 to Pred(FFilterCount) do
+  begin
+    LDerivedBias := 0;
+    for k := 0 to Pred(LGradients.Shape.Height) do
+    begin
+      LGradientRef := LGradients.Ref(0, k, f);
+      LOutputRef := FLastOutput.Ref(0, k, f);
+      for i := 0 to Pred(LGradients.Shape.Width) do
+        LDerivedBias := LDerivedBias + FActivation.Derive(LOutputRef[i]) * LGradientRef[i];
+    end;
+    FBiasGradients[f] := LDerivedBias;
+    //needed for the next stage, do it here
+    FFilterGradients[f].FillZero;
+  end;
+
+  Optimizer(FBias, FBiasGradients);
+
   RunScheduled(FInputShape.Depth,
     procedure(Index: Integer)
     var
-      LFilter: TNumView;
-      LDKernel: TNums;
-      LDRef, LKernelRef, LGradientRef: PSingle;
+      LFilter, LFilterGradient: TNumView;
+      LGradientRef: System.PSingle;
       i, k, f: Integer;
       LDActivated: Single;
     begin
-      LDKernel := TNums.Create(FKernelSize + [FInputShape.Depth]);
       for f := 0 to High(FFilters) do
       begin
-        LDKernel.FillZero;
         LFilter := FFilters[f].Select(Index);
+        LFilterGradient := FFilterGradients[f].Select(Index);
         for k := 0 to Pred(LGradients.Shape.Height) do
         begin
           LGradientRef := LGradients.Ref(0, k, f);
           for i := 0 to Pred(LGradients.Shape.Width) do
           begin
             LDActivated := FActivation.Derive(FLastOutput[i, k, f]) * LGradientRef[i];
-            DeriveKernel(i, k, f, Index, LDActivated, LFilter, LDKernel, FLastInput, FLastBackpropagade);
+            if LDActivated <> 0 then
+              DeriveKernel(i, k, f, Index, LDActivated, LFilter, LFilterGradient, FLastInput, FLastBackpropagade);
           end;
-        end;
-
-        for k := 0 to Pred(LDKernel.Shape.Height) do
-        begin
-          LDRef := LDKernel.Ref(0, k, Index);
-          LKernelRef := LFilter.Ref(0, k);
-          for i := 0 to Pred(LDKernel.Shape.Width) do
-              LKernelRef[i] := LKernelRef[i] - ALearningRate * LDRef[i];
         end;
       end;
     end);
+
+  for f := 0 to Pred(FFilterCount) do
+    Optimizer(FFilters[f].Flat, FFilterGradients[f].Flat);
+
   Result := FLastBackpropagade.Flat;
 end;
 
@@ -113,8 +133,15 @@ begin
   if Length(FKernelSize) <> 2 then
     RaiseInvalidShape;
   SetLength(FFilters, FFilterCount);
+  SetLength(FFilterGradients, FFilterCount);
   for i := Low(FFilters) to High(FFilters) do
+  begin
     FFilters[i] := FWeightInitializer(FKernelSize + [InputShape.Depth]);
+    FFilterGradients[i] := TNums.Create(FFilters[i].Shape);
+  end;
+  SetLength(FBias, FFilterCount);
+  SetLength(FBiasGradients, FFilterCount);
+  ZeroMemory(@FBias[0], FFilterCount * SizeOf(FBias[0]));
   FOutputShape := Copy(FInputShape);
   FOutputShape[0] := FInputShape[0] - Pred(FKernelSize[0]);
   FOutputShape[1] := FInputShape[1] - Pred(FKernelSize[1]);
@@ -131,23 +158,23 @@ begin
   FKernelSize := AKernelSize;
 end;
 
-procedure TConv2D.DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; const AKernel, AInput, ATargetGradients: TNums);
+procedure TConv2D.DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; var AKernelGradients: TNumView; const AInput, ATargetGradients: TNums);
 var
   i, k: Integer;
-  LInputRef, LTargetRef, LOrigKernelRef, LKernelRef: PSingle;
+  LInputRef, LTargetRef, LOrigKernelRef, LKernelGradientRef: System.PSingle;
   LGradient: Single;
 begin
-  for k := 0 to Pred(AKernel.Shape.Height) do
+  for k := 0 to Pred(AOrigKernel.Shape.Height) do
   begin
     LInputRef := AInput.Ref(X, k+Y, KernelIndex);
     LTargetRef := ATargetGradients.Ref(X, Y+k, KernelIndex);
     LOrigKernelRef := AOrigKernel.Ref(0, k);
-    LKernelRef := AKernel.Ref(0, k, KernelIndex);
-    for i := 0 to Pred(AKernel.Shape.Width) do
+    LKernelGradientRef := AKernelGradients.Ref(0, k);
+    for i := 0 to Pred(AKernelGradients.Shape.Width) do
     begin
       LGradient := LInputRef[i] * AGradient;
       LTargetRef[i] := LTargetRef[i] + LOrigKernelRef[i] * AGradient;
-      LKernelRef[i] := LKernelRef[i] + LGradient;
+      LKernelGradientRef[i] := LKernelGradientRef[i] + LGradient;
     end;
   end;
 end;
