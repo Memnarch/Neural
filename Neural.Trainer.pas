@@ -15,7 +15,8 @@ type
     FOnEpochProgression: TEpochProgression;
   public
     constructor Create(const ALoss: TLoss);
-    procedure Train(ANetwork: TNeuralNetwork; const AData: TArray<TArray<Single>>; const AExpected: TArray<TArray<Single>>; AEpochs: Integer = 1000; ALearningRate: Single = 0.01);
+    procedure Train(ANetwork: TNeuralNetwork; const AData: TArray<TArray<Single>>; const AExpected: TArray<TArray<Single>>; AEpochs: Integer = 1000);
+    procedure Validation(ANetwork: TNeuralNetwork; const AData: TArray<TArray<Single>>; const AExpected: TArray<TArray<Single>>; out ADataLoss, AAccuracy: Single);
     property OnEpochProgression: TEpochProgression read FOnEpochProgression write FOnEpochProgression;
     property Loss: TLoss read FLoss;
   end;
@@ -65,6 +66,30 @@ begin
     if ((i mod LUpdateSteps) = 0) and Assigned(FOnEpochProgression) then
       FOnEpochProgression(i, LLoss);
   end;
+end;
+
+procedure TNetworkTrainer.Validation(ANetwork: TNeuralNetwork; const AData,
+  AExpected: TArray<TArray<Single>>; out ADataLoss, AAccuracy: Single);
+var
+  i: Integer;
+  LLos: Single;
+  LAccuracy: Single;
+  LResult: TArray<Single>;
+begin
+  LLos := 0;
+  LAccuracy := 0;
+  for i := Low(AData) to High(AData) do
+  begin
+    LResult := ANetwork.FeedForward(AData[i]);
+    ANetwork.OnLayerDone := nil;
+    LLos := LLos + FLoss.Run(AExpected[i], LResult);
+    if (LResult[0] > LResult[1]) and (AExpected[i][0] > 0) then
+      LAccuracy := LAccuracy + 1
+    else if (LResult[1] > LResult[0]) and (AExpected[i][1] > 0) then
+      LAccuracy := LAccuracy + 1;
+  end;
+  ADataLoss := LLos / Length(AData);
+  AAccuracy := LAccuracy / Length(AData);
 end;
 
 end.
