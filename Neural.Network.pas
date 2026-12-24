@@ -62,7 +62,6 @@ begin
   LPrevOutput := AInput;
   for LLayer in FLayers do
   begin
-    LLayer.Scheduler := FScheduler;
     LLayer.Optimizer := FOptimizer;
     LLayer.InputShape := LPrevOutput;
     LLayer.Build;

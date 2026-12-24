@@ -70,10 +70,11 @@ end;
 function TConv2D.Backpropagade(const AGradients: TArray<Single>): TArray<Single>;
 var
   LGradients: TNums;
-  f: Integer;
   LDerivedBias, LActivated: Single;
-  i, k: Integer;
+  i, k, f, LIndex: Integer;
   LGradientRef, LOutputRef, LActivatedRef: System.PSingle;
+
+  LFilter, LFilterGradient: TNumView;
 begin
   LGradients := TNums.Create(FOutputShape, AGradients);
 
@@ -99,30 +100,24 @@ begin
 
   Optimizer(FBias, FBiasGradients);
 
-  RunScheduled(FInputShape.Depth,
-    procedure(Index: Integer)
-    var
-      LFilter, LFilterGradient: TNumView;
-      LActivatedRef: System.PSingle;
-      i, k, f: Integer;
-      LDActivated: Single;
+  for LIndex := 0 to Pred(FInputShape.Depth) do
+  begin
+    for f := 0 to High(FFilters) do
     begin
-      for f := 0 to High(FFilters) do
+      LFilter := FFilters[f].Select(LIndex);
+      LFilterGradient := FFilterGradients[f].Select(LIndex);
+      for k := 0 to Pred(LGradients.Shape.Height) do
       begin
-        LFilter := FFilters[f].Select(Index);
-        LFilterGradient := FFilterGradients[f].Select(Index);
-        for k := 0 to Pred(LGradients.Shape.Height) do
+        LActivatedRef := FActivatedGradients.Ref(0, k, f);
+        for i := 0 to Pred(LGradients.Shape.Width) do
         begin
-          LActivatedRef := FActivatedGradients.Ref(0, k, f);
-          for i := 0 to Pred(LGradients.Shape.Width) do
-          begin
-            LDActivated :=  LActivatedRef[i];
-            if LDActivated <> 0 then
-              DeriveKernel(i, k, f, Index, LDActivated, LFilter, LFilterGradient, FLastInput, FLastBackpropagade);
-          end;
+          LActivated :=  LActivatedRef[i];
+          if LActivated <> 0 then
+            DeriveKernel(i, k, f, LIndex, LActivated, LFilter, LFilterGradient, FLastInput, FLastBackpropagade);
         end;
       end;
-    end);
+    end;
+  end;
 
   for f := 0 to Pred(FFilterCount) do
     Optimizer(FFilters[f].Flat, FFilterGradients[f].Flat);
@@ -186,23 +181,22 @@ begin
 end;
 
 function TConv2D.FeedForward(const Input: TArray<Single>): TArray<Single>;
+var
+  i, k, LIndex: Integer;
+  LTargetRef: System.PSingle;
 begin
   FLastOutput.FillZero;
   FLastInput := TNums.Create(FInputShape, Input);
-  RunScheduled(FLastOutput.Shape.Depth,
-    procedure(Index: Integer)
-    var
-      i, k: Integer;
-      LTargetRef: System.PSingle;
+  for LIndex := 0 to Pred(FLastOutput.Shape.Depth) do
+  begin
+    for k := 0 to Pred(FLastOutput.Shape.Height) do
     begin
-      for k := 0 to Pred(FLastOutput.Shape.Height) do
-      begin
-        LTargetRef := FLastOutput.Ref(0, k, Index);
-        for i := 0 to Pred(FLastOutput.Shape.Width) do
-            ApplyKernel(i, k, Index, @FLastInput, LTargetRef);
-      end;
-    end
-  );
+      LTargetRef := FLastOutput.Ref(0, k, LIndex);
+      for i := 0 to Pred(FLastOutput.Shape.Width) do
+          ApplyKernel(i, k, LIndex, @FLastInput, LTargetRef);
+    end;
+  end;
+
   Result := FLastOutput.Flat;
 end;
 

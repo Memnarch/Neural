@@ -40,16 +40,14 @@ implementation
 function TDenseLayer.Backpropagade(const AGradients: TArray<Single>): TArray<Single>;
 var
   LTarget, LValues: TArray<Single>;
-  i, k: Integer;
+  i, k, LIndex: Integer;
 begin
   FLastBackpropagade.FillZero;
-  RunScheduled(Length(FWeights),
-    procedure(Index: Integer)
-    begin
-      FBackPropagationBuffer[Index].FillZero;
-      RunNodeBackwards(FLastFeedForward[Index], AGradients[Index], FWeights[Index], FWeightGradients[Index], FBiasGradients[Index], FBackPropagationBuffer[Index].Flat);
-    end
-  );
+  for LIndex := 0 to High(FWeights) do
+  begin
+    FBackPropagationBuffer[LIndex].FillZero;
+    RunNodeBackwards(FLastFeedForward[LIndex], AGradients[LIndex], FWeights[LIndex], FWeightGradients[LIndex], FBiasGradients[LIndex], FBackPropagationBuffer[LIndex].Flat);
+  end;
 
   Optimizer(FBiases, FBiasGradients);
   LTarget := FLastBackpropagade.Flat;
@@ -94,15 +92,15 @@ begin
 end;
 
 function TDenseLayer.FeedForward(const Input: TArray<Single>): TArray<Single>;
+var
+  LIndex: Integer;
 begin
   FLastInput := Input;
-  RunScheduled(Length(FWeights),
-    procedure(Index: Integer)
-    begin
-      FLastOutput[Index] := RunNode(Input, FWeights[Index], FBiases[Index]);
-      FLastFeedForward[Index] := FActivation.Run(FLastOutput[Index]);
-    end
-  );
+  for LIndex := 0 to High(FWeights) do
+  begin
+    FLastOutput[LIndex] := RunNode(Input, FWeights[LIndex], FBiases[LIndex]);
+    FLastFeedForward[LIndex] := FActivation.Run(FLastOutput[LIndex]);
+  end;
   Result := FLastFeedForward.Flat;
 end;
 
