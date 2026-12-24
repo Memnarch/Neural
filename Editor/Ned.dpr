@@ -31,7 +31,9 @@ uses
   Ned.LogView in 'Ned.LogView.pas' {LogView: TFrame},
   Ned.Logging in 'Ned.Logging.pas',
   Ned.Builder in 'Ned.Builder.pas',
-  Ned.TrainingChart in 'Ned.TrainingChart.pas';
+  Ned.TrainingChart in 'Ned.TrainingChart.pas',
+  Neural.DataLoader in '..\Neural.DataLoader.pas',
+  Neural.DataLoader.Images in '..\Neural.DataLoader.Images.pas';
 
 {$R *.res}
 

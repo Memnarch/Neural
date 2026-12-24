@@ -11,7 +11,11 @@ uses
   Ned.LogView,
   Neural.Network,
   Ned.Logging,
-  Ned.TrainingChart;
+  Ned.TrainingChart,
+  Neural.Trainer,
+  Neural,
+  Neural.DataLoader,
+  Neural.Optimizer;
 
 type
   TNedMain = class(TForm)
@@ -50,10 +54,17 @@ type
     FTrainingView: TTrainingChart;
     FCurrentFile: string;
     FNetwork: TNeuralNetwork;
+    FIsTraining: Boolean;
+    FTestDataLoader: TDataLoader;
+    FValidationDataLoader: TDataLoader;
     function CreateStorage: TNodeViewStorage;
     procedure SaveToFile(const AFile: string);
     procedure LoadFromFile(const AFile: string);
     function RebuildNetwork: Boolean;
+    procedure BeginTraining;
+    procedure EndTraining;
+    procedure TrainingProgress(const AEpoch: Integer; ALoss, ADataLoss, AAccuracy: Single);
+    procedure AsyncLog(AKind: TLogKind; const AMessage: string);
   public
     { Public declarations }
     constructor Create(Owner: TComponent); override;
@@ -71,12 +82,24 @@ uses
   System.IOUtils,
   Ned.Neural.Nodes,
   Ned.Neural.Types,
-  Ned.Builder;
+  Ned.Builder,
+  Neural.DataLoader.Images,
+  Neural.Scheduler.Threaded;
 
 {$R *.fmx}
 
 const
   CAutoSave = 'AutoSave.npf';
+
+//some fixed folders for now
+const
+  CCatDogTestData = 'S:\LLM-Training\dog-cat-full-dataset-master\dog-cat-full-dataset-master\data\train\';
+  CCatFolder = CCatDogTestData + '\cats\';
+  CDogFolder = CCatDogTestData + '\dogs\';
+
+  CValidationData = 'S:\LLM-Training\dog-cat-full-dataset-master\dog-cat-full-dataset-master\data\test';
+  CValidationCatFolder = CValidationData + '\cats\';
+  CValidationDogFolder = CValidationData + '\dogs\';
 
 { TForm1 }
 
@@ -119,7 +142,61 @@ end;
 
 procedure TNedMain.actTrainExecute(Sender: TObject);
 begin
-  RebuildNetwork;
+  if RebuildNetwork then
+  begin
+    BeginTraining;
+    TThread.CreateAnonymousThread(
+      procedure
+      var
+        LTrainer: TNetworkTrainer;
+        LTestData, LValidationData: TDataSet;
+      begin
+        try
+          AsyncLog(lkMessage, 'Loading Data');
+          LTestData := FTestDataLoader.Execute();
+          LValidationData := FValidationDataLoader.Execute();
+          AsyncLog(lkMessage, 'Loading done');
+          LTrainer := TNetworkTrainer.Create(TLoss.BinaryCrossEntropy);
+          try
+            LTrainer.OnEpochProgression :=  procedure(ACurrentEpoche: Integer; const ALoss: Single)
+                                            var
+                                              LDataLoss, LAccuracy: Single;
+                                            begin
+                                              LTrainer.Validation(FNetwork, LValidationData.Data, LValidationData.Expected, LDataLoss, LAccuracy);
+                                              TThread.Synchronize(nil,
+                                                procedure
+                                                begin
+                                                  TrainingProgress(ACurrentEpoche, ALoss, LDataLoss, LAccuracy);
+                                                end
+                                              )
+                                            end;
+            LTrainer.Train(FNetwork, LTestData.Data, LTestData.Expected, 15);
+          finally
+            LTrainer.Free;
+          end;
+        finally
+          TThread.Synchronize(nil, EndTraining);
+        end;
+      end
+    ).Start;
+  end;
+end;
+
+procedure TNedMain.AsyncLog(AKind: TLogKind; const AMessage: string);
+begin
+  TThread.Synchronize(nil,
+    procedure
+    begin
+      FLog.Add(AKind, AMessage);
+    end
+  )
+end;
+
+procedure TNedMain.BeginTraining;
+begin
+  FLog.Add(lkMessage, 'Start training');
+  FIsTraining := True;
+  actTrain.Enabled := False;
 end;
 
 constructor TNedMain.Create(Owner: TComponent);
@@ -138,6 +215,16 @@ begin
   FView.RegisterNodeClass('Dense Layer', TDenseNode);
   FView.RegisterNodeClass('Pooling Layer', TPoolingNode);
   FView.RegisterNodeClass('Network Start', TStartNode);
+
+  FTestDataLoader := TMultiDataLoader.Create([
+    TImageDataLoader.Create(CCatFolder, '*.jpg', [1, 0], 1024),
+    TImageDataLoader.Create(CDogFolder, '*.jpg', [0, 1], 1024)
+  ]);
+
+  FValidationDataLoader := TMultiDataLoader.Create([
+    TImageDataLoader.Create(CValidationCatFolder, '*.jpg', [1, 0], 16),
+    TImageDataLoader.Create(CValidationDogFolder, '*.jpg', [0, 1], 16)
+  ]);
   if TFile.Exists(CAutoSave) then
     LoadFromFile(CAutoSave)
   else
@@ -151,6 +238,13 @@ begin
   Result.RegisterClass(TDenseNode, TDenseLayerData);
   Result.RegisterClass(TPoolingNode, TPoolingLayerData);
   Result.RegisterClass(TStartNode, TStartNodeData);
+end;
+
+procedure TNedMain.EndTraining;
+begin
+  FIsTraining := False;
+  actTrain.Enabled := True;
+  FLog.Add(lkMessage, 'Training finished');
 end;
 
 procedure TNedMain.FormClose(Sender: TObject; var Action: TCloseAction);
@@ -180,6 +274,8 @@ var
   LProject: TNedProject;
   LStorage: TNodeViewStorage;
 begin
+  if FIsTraining then
+    Exit(False);
   FLog.Add(lkMessage, 'Building network');
   FNetwork.Free;
   LProject := TNedProject.Create();
@@ -215,6 +311,11 @@ begin
     LProject.Free;
     LStorage.Free;
   end;
+end;
+
+procedure TNedMain.TrainingProgress(const AEpoch: Integer; ALoss, ADataLoss, AAccuracy: Single);
+begin
+  FTrainingView.AddEpoch(AEpoch, ALoss, ADataLoss, AAccuracy);
 end;
 
 end.
