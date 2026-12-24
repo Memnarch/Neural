@@ -22,7 +22,7 @@ type
     FLastInput: TArray<Single>;
     FBackPropagationBuffer: TArray<TNums>;
     function RunNode(const AInputs, AWeights: TArray<Single>; ABias: Single): Single;
-    procedure RunNodeBackwards(const AResult, Gradient: Single; var AWeights, AWeightGradients: TArray<Single>; var ABiasGradient: Single; var TargetGradients: TNums);
+    procedure RunNodeBackwards(const AResult, Gradient: Single; var AWeights, AWeightGradients: TArray<Single>; var ABiasGradient: Single; const TargetGradients: TArray<Single>);
   public
     constructor Create(ACount: Integer; const AActivation: TActivation; const AWeightInitializer: TInitializerFunc = nil); reintroduce;
     procedure Build; override;
@@ -47,7 +47,7 @@ begin
     procedure(Index: Integer)
     begin
       FBackPropagationBuffer[Index].FillZero;
-      RunNodeBackwards(FLastFeedForward[Index], AGradients[Index], FWeights[Index], FWeightGradients[Index], FBiasGradients[Index], FBackPropagationBuffer[Index]);
+      RunNodeBackwards(FLastFeedForward[Index], AGradients[Index], FWeights[Index], FWeightGradients[Index], FBiasGradients[Index], FBackPropagationBuffer[Index].Flat);
     end
   );
 
@@ -120,7 +120,7 @@ procedure TDenseLayer.RunNodeBackwards(
   const AResult, Gradient: Single;
   var AWeights, AWeightGradients: TArray<Single>;
   var ABiasGradient: Single;
-  var TargetGradients: TNums);
+  const TargetGradients: TArray<Single>);
 var
   i: Integer;
   LDerived, LDelta: Single;

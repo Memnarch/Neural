@@ -17,10 +17,11 @@ type
     FFilterGradients: TArray<TNums>;
     FBias: TArray<Single>;
     FBiasGradients: TArray<Single>;
+    FActivatedGradients: TNums;
     FLastInput: TNums;
     FLastOutput: TNums;
     FLastBackpropagade: TNums;
-    procedure ApplyKernel(X, Y, Z: Integer; const Input, Target: PNums);
+    procedure ApplyKernel(X, Y, Z: Integer; const Input: PNums; Target: PSingle);
     procedure DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; var AKernelGradients: TNumView; const AInput, ATargetGradients: TNums);
     procedure RaiseInvalidShape;
   public
@@ -42,7 +43,7 @@ uses
 {$ExcessPrecision OFF}
 {$PointerMath ON }
 
-procedure TConv2D.ApplyKernel(X, Y, Z: Integer; const Input, Target: PNums);
+procedure TConv2D.ApplyKernel(X, Y, Z: Integer; const Input: PNums; Target: System.PSingle);
 var
   LVal: Single;
   i, k, f: Integer;
@@ -63,18 +64,17 @@ begin
         LVal := LVal + (LInputRef[i] * LKernelRef[i]);
     end;
   end;
-  Target^[X, Y, Z] := FActivation.Run(LVal);
+  Target[X] := FActivation.Run(LVal);
 end;
 
 function TConv2D.Backpropagade(const AGradients: TArray<Single>): TArray<Single>;
 var
   LGradients: TNums;
   f: Integer;
-  LDerivedBias: Single;
+  LDerivedBias, LActivated: Single;
   i, k: Integer;
-  LGradientRef, LOutputRef: System.PSingle;
+  LGradientRef, LOutputRef, LActivatedRef: System.PSingle;
 begin
-  FLastBackpropagade.FillZero;
   LGradients := TNums.Create(FOutputShape, AGradients);
 
   for f := 0 to Pred(FFilterCount) do
@@ -84,8 +84,13 @@ begin
     begin
       LGradientRef := LGradients.Ref(0, k, f);
       LOutputRef := FLastOutput.Ref(0, k, f);
+      LActivatedRef := FActivatedGradients.Ref(0, k, f);
       for i := 0 to Pred(LGradients.Shape.Width) do
-        LDerivedBias := LDerivedBias + FActivation.Derive(LOutputRef[i]) * LGradientRef[i];
+      begin
+        LActivated := FActivation.Derive(LOutputRef[i]) * LGradientRef[i];
+        LActivatedRef[i] := LActivated;
+        LDerivedBias := LDerivedBias + LActivated;
+      end;
     end;
     FBiasGradients[f] := LDerivedBias;
     //needed for the next stage, do it here
@@ -98,7 +103,7 @@ begin
     procedure(Index: Integer)
     var
       LFilter, LFilterGradient: TNumView;
-      LGradientRef: System.PSingle;
+      LActivatedRef: System.PSingle;
       i, k, f: Integer;
       LDActivated: Single;
     begin
@@ -108,10 +113,10 @@ begin
         LFilterGradient := FFilterGradients[f].Select(Index);
         for k := 0 to Pred(LGradients.Shape.Height) do
         begin
-          LGradientRef := LGradients.Ref(0, k, f);
+          LActivatedRef := FActivatedGradients.Ref(0, k, f);
           for i := 0 to Pred(LGradients.Shape.Width) do
           begin
-            LDActivated := FActivation.Derive(FLastOutput[i, k, f]) * LGradientRef[i];
+            LDActivated :=  LActivatedRef[i];
             if LDActivated <> 0 then
               DeriveKernel(i, k, f, Index, LDActivated, LFilter, LFilterGradient, FLastInput, FLastBackpropagade);
           end;
@@ -148,6 +153,7 @@ begin
   FOutputShape[2] := FFilterCount;
   FLastOutput.Reshape(FOutputShape);
   FLastBackpropagade.Reshape(FInputShape);
+  FActivatedGradients.Reshape(FOutputShape);
 end;
 
 constructor TConv2D.Create(AFilters: Integer; AKernelSize: TShape;
@@ -187,11 +193,13 @@ begin
     procedure(Index: Integer)
     var
       i, k: Integer;
+      LTargetRef: System.PSingle;
     begin
-      for i := 0 to Pred(FLastOutput.Shape.Width) do
+      for k := 0 to Pred(FLastOutput.Shape.Height) do
       begin
-        for k := 0 to Pred(FLastOutput.Shape.Height) do
-            ApplyKernel(i, k, Index, @FLastInput, @FLastOutput);
+        LTargetRef := FLastOutput.Ref(0, k, Index);
+        for i := 0 to Pred(FLastOutput.Shape.Width) do
+            ApplyKernel(i, k, Index, @FLastInput, LTargetRef);
       end;
     end
   );

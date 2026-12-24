@@ -11,10 +11,10 @@ type
   TMaxPoolingLayer = class(TNeuralLayer)
   private
     FSize: TSize;
-    FLastInput: TArray<Single>;
-    FLastOutput: TArray<Single>;
-    procedure Sample(X, Y, Z: Integer; const AInput, AOutput: TNums);
-    procedure PutBacki(X, Y, Z: Integer; const AInputs, AOutput: TNums; const AHighValue, AGradient: Single);
+    FLastOutput: TNums;
+    FLastBackpropagate: TNums;
+    FMaxIndices: TArray<Integer>;
+    procedure Sample(X, Y, Z, AOutIdx: Integer; const AInput: TNums; AOutRow: System.PSingle);
   public
     constructor Create(const ASize: TSize); reintroduce;
     procedure Build; override;
@@ -25,26 +25,20 @@ type
 implementation
 
 {$EXCESSPRECISION OFF}
+{$POINTERMATH ON}
 
 { TMaxPoolingLayer }
 
 function TMaxPoolingLayer.Backpropagade(const AGradients: TArray<Single>): TArray<System.Single>;
 var
-  i, k, m: Integer;
-  LInput, LOutput, LLastOutput, LGradients: TNums;
+  i: Integer;
+  LTarget: TArray<Single>;
 begin
-  LInput := TNums.Create(FInputShape, FLastInput);
-  LOutput := TNums.Create(FInputShape);
-  LLastOutput := TNums.Create(FOutputShape, FLastOutput);
-  LGradients := TNums.Create(FOutputShape, AGradients);
-
-  for i := 0 to Pred(FOutputShape.Width) do
-  begin
-    for k := 0 to Pred(FOutputShape.Height) do
-      for m := 0 to Pred(FOutputShape.Depth) do
-        PutBacki(i * FSize.cx, k * FSize.cy, m, LInput, LOutput, LLastOutput[i, k, m], LGradients[i, k, m]);
-  end;
-  Result := LOutput.Flat;
+  FLastBackpropagate.FillZero;
+  LTarget := FLastBackpropagate.Flat;
+  for i := Low(AGradients) to High(AGradients) do
+    LTarget[FMaxIndices[i]] := AGradients[i];
+  Result := LTarget;
 end;
 
 procedure TMaxPoolingLayer.Build;
@@ -53,6 +47,10 @@ begin
   FOutputShape := Copy(FInputShape);
   FOutputShape[0] := FInputShape[0] div FSize.cx;
   FOutputShape[1] := FInputShape[1] div FSize.cy;
+
+  FLastOutput.Reshape(FOutputShape);
+  FLastBackpropagate.Reshape(FInputShape);
+  SetLength(FMaxIndices, FOutputShape.Size);
 end;
 
 constructor TMaxPoolingLayer.Create(const ASize: TSize);
@@ -64,56 +62,58 @@ end;
 function TMaxPoolingLayer.FeedForward(
   const Input: TArray<Single>): TArray<Single>;
 var
-  i, k, m: Integer;
-  LInput, LOutput: TNums;
+  x, y, z: Integer;
+  LInput: TNums;
+  LOutIndex: Integer;
+  LOutRow: System.PSingle;
 begin
   LInput := TNums.Create(FInputShape, Input);
-  LOutput := TNums.Create(FOutputShape);
-  FLastInput := Input;
-  for i := 0 to Pred(LOutput.Shape.Width) do
+  LOutIndex := 0;
+  for z := 0 to Pred(FOutputShape.Depth) do
   begin
-    for k := 0 to Pred(LOutput.Shape.Height) do
-      for m := 0 to Pred(LOutput.Shape.Depth) do
-        Sample(i, k, m, LInput, LOutput);
-  end;
-  Result := LOutput.Flat;
-  FLastOutput := Result;
-end;
-
-procedure TMaxPoolingLayer.PutBacki(X, Y, Z: Integer; const AInputs, AOutput: TNums; const AHighValue, AGradient: Single);
-var
-  i, k: Integer;
-begin
-  for i := X to X + Pred(FSize.cx) do
-  begin
-    for k := Y to Y +Pred(FSize.cy) do
+    for y := 0 to Pred(FOutputShape.Height) do
     begin
-      if AInputs[i, k, z] <> AHighValue then
-        AOutput[i, k, Z] := 0
-      else
-        AOutput[i, k, Z] := AGradient;
+      LOutRow := FLastOutput.Ref(0, y, z);
+      for x := 0 to Pred(FOutputShape.Width) do
+      begin
+        Sample(X, Y, Z, LOutIndex, LInput, LOutRow);
+        Inc(LOutIndex);
+      end;
     end;
   end;
+  Result := FLastOutput.Flat;
 end;
 
-procedure TMaxPoolingLayer.Sample(X, Y, Z: Integer; const AInput, AOutput: TNums);
+procedure TMaxPoolingLayer.Sample(X, Y, Z, AOutIdx: Integer; const AInput: TNums; AOutRow: System.PSingle);
 var
-  i, k, LX, LY: Integer;
-  LVal, LCurrent: Single;
+  i, k, LX, LY, LWidth: Integer;
+  LVal, LCurrent: System.Single;
+  LInRow, LMaxPtr, LBasePtr: System.PSingle;
 begin
   LX := X*FSize.cx;
   LY := Y*FSize.cy;
-  LVal := AInput[LX, LY, Z];
-  for i := 0 to Pred(FSize.cx) do
+
+  LWidth := FInputShape.Width;
+  LBasePtr := AInput.Ref(0, 0, 0);
+  LInRow := AInput.Ref(LX, LY, Z);
+  LMaxPtr := LInRow;
+  LVal := LInRow[0];
+
+  for k := 0 to Pred(FSize.cy) do
   begin
-    for k := 0 to Pred(FSize.cy) do
+    for i := 0 to Pred(FSize.cx) do
     begin
-      LCurrent := AInput[LX + i, LY + k, Z];
+      LCurrent := LInRow[i];
       if LCurrent > LVal then
+      begin
         LVal := LCurrent;
+        LMaxPtr := @LInRow[i];
+      end;
     end;
+    Inc(LInRow, LWidth);
   end;
-  AOutput[X, Y, Z] := LVal;
+  AOutRow[X] := LVal;
+  FMaxIndices[AOutIdx] := LMaxPtr - LBasePtr;
 end;
 
 end.
