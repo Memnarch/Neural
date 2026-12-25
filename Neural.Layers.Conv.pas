@@ -76,6 +76,7 @@ var
 
   LFilter, LFilterGradient: TNumView;
 begin
+  FLastBackpropagade.FillZero;
   LGradients := TNums.Create(FOutputShape, AGradients);
 
   for f := 0 to Pred(FFilterCount) do
