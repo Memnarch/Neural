@@ -27,11 +27,13 @@ type
   private
     FData: PSingle;
     FShape: TShape;
+    FDimensions: Integer;
+    function GetShape(AIndex: Integer): Integer; inline;
   public
     function Ref(X: Integer): PSingle; overload; inline;
     function Ref(X, Y: Integer): PSingle; overload; inline;
     function Ref(X, Y, Z: Integer): PSingle; overload; inline;
-    property Shape: TShape read FShape;
+    property Shape[AIndex: Integer]: Integer read GetShape;
   end;
 
   TNums = packed record
@@ -343,7 +345,8 @@ begin
     LIndex := LIndex * FShape[i];
   LIndex := LIndex * Index;
   Result.FData := @FData[LIndex];
-  Result.FShape := Copy(FShape, 0, Length(FShape) - 1);
+  Result.FShape := FShape;
+  Result.FDimensions := Length(FShape) - 1;
 end;
 
 procedure TNums.SetValue(X: Integer; const Value: Single);
@@ -461,19 +464,25 @@ end;
 
 function TNumView.Ref(X: Integer): PSingle;
 begin
-  Assert(CheckBounds(FShape, X));
+  Assert( (FDimensions > 0) and CheckBounds(FShape, X));
   Result := @FData[X];
 end;
 
 function TNumView.Ref(X, Y: Integer): PSingle;
 begin
-  Assert(CheckBounds(FShape, X, Y));
+  Assert((FDimensions > 1) and CheckBounds(FShape, X, Y));
   Result := @FData[FShape[0]*Y + X];
+end;
+
+function TNumView.GetShape(AIndex: Integer): Integer;
+begin
+  Assert((FDimensions > AIndex));
+  Result := FShape[AIndex];
 end;
 
 function TNumView.Ref(X, Y, Z: Integer): PSingle;
 begin
-  Assert(CheckBounds(FShape, X, Y, Z));
+  Assert((FDimensions > 2) and CheckBounds(FShape, X, Y, Z));
   Result := @FData[(FShape[0] * FShape[1] * Z)  + FShape[0]*Y + X];
 end;
 

@@ -46,21 +46,24 @@ uses
 procedure TConv2D.ApplyKernel(X, Y, Z: Integer; const Input: PNums; Target: System.PSingle);
 var
   LVal: Single;
-  i, k, f: Integer;
+  i, k, f, LWidth, LHeight, LDepth: Integer;
   LKernels: TNums;
   LKernel: TNumView;
   LInputRef, LKernelRef: System.PSingle;
 begin
   LVal := FBias[Z];
   LKernels := FFilters[Z];
-  for f := 0 to Pred(LKernels.Shape.Depth) do
+  LDepth := LKernels.Shape.Depth - 1;
+  LHeight := FKernelSize.Height - 1;
+  LWidth := FKernelSize.Width - 1;
+  for f := 0 to LDepth do
   begin
     LKernel := LKernels.Select(f);
-    for k := 0 to Pred(FKernelSize.Height)  do
+    for k := 0 to LHeight  do
     begin
       LInputRef := Input.Ref(X, k+Y, f);
       LKernelRef := LKernel.Ref(0, k);
-      for i := 0 to Pred(FKernelSize.Width) do
+      for i := 0 to LWidth do
         LVal := LVal + (LInputRef[i] * LKernelRef[i]);
     end;
   end;
@@ -71,7 +74,7 @@ function TConv2D.Backpropagade(const AGradients: TArray<Single>): TArray<Single>
 var
   LGradients: TNums;
   LDerivedBias, LActivated: Single;
-  i, k, f, LIndex: Integer;
+  i, k, f, LIndex, LWidth, LHeight: Integer;
   LGradientRef, LOutputRef, LActivatedRef: System.PSingle;
 
   LFilter, LFilterGradient: TNumView;
@@ -79,15 +82,17 @@ begin
   FLastBackpropagade.FillZero;
   LGradients := TNums.Create(FOutputShape, AGradients);
 
+  LWidth := LGradients.Shape.Width - 1;
+  LHeight := LGradients.Shape.Height - 1;
   for f := 0 to Pred(FFilterCount) do
   begin
     LDerivedBias := 0;
-    for k := 0 to Pred(LGradients.Shape.Height) do
+    for k := 0 to LHeight do
     begin
       LGradientRef := LGradients.Ref(0, k, f);
       LOutputRef := FLastOutput.Ref(0, k, f);
       LActivatedRef := FActivatedGradients.Ref(0, k, f);
-      for i := 0 to Pred(LGradients.Shape.Width) do
+      for i := 0 to LWidth do
       begin
         LActivated := FActivation.Derive(LOutputRef[i]) * LGradientRef[i];
         LActivatedRef[i] := LActivated;
@@ -162,17 +167,19 @@ end;
 
 procedure TConv2D.DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; var AKernelGradients: TNumView; const AInput, ATargetGradients: TNums);
 var
-  i, k: Integer;
+  i, k, LWidth, LHeight: Integer;
   LInputRef, LTargetRef, LOrigKernelRef, LKernelGradientRef: System.PSingle;
   LGradient: Single;
 begin
-  for k := 0 to Pred(AOrigKernel.Shape.Height) do
+  LWidth := AOrigKernel.Shape[0] - 1;
+  LHeight := AOrigKernel.Shape[1] - 1;
+  for k := 0 to LHeight do
   begin
     LInputRef := AInput.Ref(X, k+Y, KernelIndex);
     LTargetRef := ATargetGradients.Ref(X, Y+k, KernelIndex);
     LOrigKernelRef := AOrigKernel.Ref(0, k);
     LKernelGradientRef := AKernelGradients.Ref(0, k);
-    for i := 0 to Pred(AKernelGradients.Shape.Width) do
+    for i := 0 to LWidth do
     begin
       LGradient := LInputRef[i] * AGradient;
       LTargetRef[i] := LTargetRef[i] + LOrigKernelRef[i] * AGradient;
@@ -183,17 +190,20 @@ end;
 
 function TConv2D.FeedForward(const Input: TArray<Single>): TArray<Single>;
 var
-  i, k, LIndex: Integer;
+  i, k, LIndex, LWidth, LHeight, LDepth: Integer;
   LTargetRef: System.PSingle;
 begin
   FLastOutput.FillZero;
   FLastInput := TNums.Create(FInputShape, Input);
-  for LIndex := 0 to Pred(FLastOutput.Shape.Depth) do
+  LWidth := FLastOutput.Shape.Width - 1;
+  LHeight := FLastOutput.Shape.Height - 1;
+  LDepth := FLastOutput.Shape.Depth - 1;
+  for LIndex := 0 to LDepth do
   begin
-    for k := 0 to Pred(FLastOutput.Shape.Height) do
+    for k := 0 to LHeight do
     begin
       LTargetRef := FLastOutput.Ref(0, k, LIndex);
-      for i := 0 to Pred(FLastOutput.Shape.Width) do
+      for i := 0 to LWidth do
           ApplyKernel(i, k, LIndex, @FLastInput, LTargetRef);
     end;
   end;
