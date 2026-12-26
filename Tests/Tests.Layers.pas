@@ -33,7 +33,8 @@ implementation
 
 uses
   Math,
-  SysUtils;
+  SysUtils,
+  Neural.Optimizer;
 
 procedure TNeuralLayerTest.CompareNums(const AExpected, ANum: TNums);
 var
@@ -61,6 +62,7 @@ end;
 procedure TNeuralLayerTest.TestLayer;
 var
   LLayer: TNeuralLayer;
+  LContext: TNeuralLayerContext;
   LRun: TTestRun;
   LActualOutput, LActualGradients: TNums;
   LRuns: TArray<TTestRun>;
@@ -74,11 +76,17 @@ begin
     if Assigned(LLayer) then
     try
       LLayer.InputShape := LRun.Input.Shape;
+      LLayer.Optimizer := TOptimizers.SGD(0.1);
       LLayer.Build;
-      LActualOutput := TNums.Create(LLayer.OutputShape, LLayer.FeedForward(LRun.Input.Flat));
-      CompareNums(LRun.Output, LActualOutput);
-      LActualGradients := TNums.Create(LLayer.InputShape, LLayer.Backpropagade(LRun.InGradients.Flat, 0.1));
-      CompareNums(LRun.OutGradients, LActualGradients);
+      LContext := LLayer.CreateContext();
+      try
+        LActualOutput := TNums.Create(LLayer.OutputShape, LLayer.FeedForward(LRun.Input.Flat, LContext));
+        CompareNums(LRun.Output, LActualOutput);
+        LActualGradients := TNums.Create(LLayer.InputShape, LLayer.Backpropagade(LRun.InGradients.Flat, LContext));
+        CompareNums(LRun.OutGradients, LActualGradients);
+      finally
+        LContext.Free;
+      end;
     finally
       LLayer.Free;
     end;

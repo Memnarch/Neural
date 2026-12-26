@@ -8,6 +8,9 @@ uses
   Neural.Scheduler;
 
 type
+  TNeuralLayerContext = class
+  end;
+
   TNeuralLayer = class
   private
     FOptimizer: TOptimizerFunc;
@@ -19,8 +22,9 @@ type
   public
     constructor Create(const AActivation: TActivation; const AWeightInitializer: TInitializerFunc = nil); reintroduce;
     procedure Build; virtual; abstract;
-    function FeedForward(const Input: TArray<Single>): TArray<Single>; virtual; abstract;
-    function Backpropagade(const AGradients: TArray<Single>): TArray<Single>; virtual; abstract;
+    function CreateContext: TNeuralLayerContext; virtual; abstract;
+    function FeedForward(const Input: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>; virtual; abstract;
+    function Backpropagade(const AGradients: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>; virtual; abstract;
     property InputShape: TShape read FInputShape write FInputShape;
     property OutputShape: TShape read FOutputShape;
     property Optimizer: TOptimizerFunc read FOptimizer write FOptimizer;

@@ -9,25 +9,33 @@ uses
 
 type
   PSingle = System.PSingle;
-  TDenseLayer = class(TNeuralLayer)
-  private
-    FNeuronCount: Integer;
-    FWeights: TArray<TArray<Single>>;
+
+  TDenseLayerContext = class(TNeuralLayerContext)
+  protected
     FWeightGradients: TArray<TArray<Single>>;
-    FBiases: TArray<Single>;
     FBiasGradients: TArray<Single>;
     FLastOutput: TNums;
     FLastFeedForward: TNums;
     FLastBackpropagade: TNums;
     FLastInput: TArray<Single>;
     FBackPropagationBuffer: TArray<TNums>;
+  public
+    constructor Create(const AInputShape, AOutputShape: TShape; ANeuronCount: Integer);
+  end;
+
+  TDenseLayer = class(TNeuralLayer)
+  private
+    FNeuronCount: Integer;
+    FWeights: TArray<TArray<Single>>;
+    FBiases: TArray<Single>;
     function RunNode(const AInputs, AWeights: TArray<Single>; ABias: Single): Single;
-    procedure RunNodeBackwards(const AResult, Gradient: Single; var AWeights, AWeightGradients: TArray<Single>; var ABiasGradient: Single; const TargetGradients: TArray<Single>);
+    procedure RunNodeBackwards(const AResult, Gradient: Single; var AWeights, AWeightGradients: TArray<Single>; var ABiasGradient: Single; const TargetGradients, LastInput: TArray<Single>);
   public
     constructor Create(ACount: Integer; const AActivation: TActivation; const AWeightInitializer: TInitializerFunc = nil); reintroduce;
     procedure Build; override;
-    function FeedForward(const Input: TArray<Single>): TArray<Single>; override;
-    function Backpropagade(const AGradients: TArray<Single>): TArray<Single>; override;
+    function CreateContext: TNeuralLayerContext; override;
+    function FeedForward(const Input: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>; override;
+    function Backpropagade(const AGradients: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>; override;
   end;
 
 implementation
@@ -37,26 +45,30 @@ implementation
 
 { TDenseLayer }
 
-function TDenseLayer.Backpropagade(const AGradients: TArray<Single>): TArray<Single>;
+function TDenseLayer.Backpropagade(const AGradients: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>;
 var
   LTarget, LValues: TArray<Single>;
   i, k, LIndex: Integer;
+  LContext: TDenseLayerContext absolute AContext;
 begin
-  FLastBackpropagade.FillZero;
-  for LIndex := 0 to High(FWeights) do
+  with LContext do
   begin
-    FBackPropagationBuffer[LIndex].FillZero;
-    RunNodeBackwards(FLastFeedForward[LIndex], AGradients[LIndex], FWeights[LIndex], FWeightGradients[LIndex], FBiasGradients[LIndex], FBackPropagationBuffer[LIndex].Flat);
-  end;
+    FLastBackpropagade.FillZero;
+    for LIndex := 0 to High(FWeights) do
+    begin
+      FBackPropagationBuffer[LIndex].FillZero;
+      RunNodeBackwards(FLastFeedForward[LIndex], AGradients[LIndex], FWeights[LIndex], FWeightGradients[LIndex], FBiasGradients[LIndex], FBackPropagationBuffer[LIndex].Flat, FLastInput);
+    end;
 
-  Optimizer(FBiases, FBiasGradients);
-  LTarget := FLastBackpropagade.Flat;
-  Result := LTarget;
-  for k := Low(FBackPropagationBuffer) to High(FBackPropagationBuffer) do
-  begin
-    LValues := FBackPropagationBuffer[k].Flat;
-    for i := Low(LValues) to High(LValues) do
-        LTarget[i] := LTarget[i] + LValues[i];
+    Optimizer(FBiases, FBiasGradients);
+    LTarget := FLastBackpropagade.Flat;
+    Result := LTarget;
+    for k := Low(FBackPropagationBuffer) to High(FBackPropagationBuffer) do
+    begin
+      LValues := FBackPropagationBuffer[k].Flat;
+      for i := Low(LValues) to High(LValues) do
+          LTarget[i] := LTarget[i] + LValues[i];
+    end;
   end;
 end;
 
@@ -66,22 +78,14 @@ var
   LInputs: Integer;
 begin
   inherited;
-  SetLength(FBackPropagationBuffer, FNeuronCount);
   SetLength(FWeights, FNeuronCount);
-  SetLength(FWeightGradients, FNeuronCount);
   SetLength(FBiases, FNeuronCount);
-  SetLength(FBiasGradients, FNeuronCount);
   FOutputShape := TShape.Create(FNeuronCount);
-  FLastOutput.Reshape(FOutputShape);
-  FLastFeedForward.Reshape(FOutputShape);
-  FLastBackpropagade.Reshape(FInputShape);
   LInputs := FInputShape.Size;
   for i := Low(FWeights) to High(FWeights) do
   begin
     FWeights[i] := FWeightInitializer([LInputs]).Flat;
-    SetLength(FWeightGradients[i], Length(FWeights[i]));
     FBiases[i] := 0;
-    FBackPropagationBuffer[i].Reshape([LInputs]);
   end;
 end;
 
@@ -91,17 +95,26 @@ begin
   FNeuronCount := ACount;
 end;
 
-function TDenseLayer.FeedForward(const Input: TArray<Single>): TArray<Single>;
+function TDenseLayer.CreateContext: TNeuralLayerContext;
+begin
+  Result := TDenseLayerContext.Create(FInputShape, FOutputShape, FNeuronCount);
+end;
+
+function TDenseLayer.FeedForward(const Input: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>;
 var
   LIndex: Integer;
+  LContext: TDenseLayerContext absolute AContext;
 begin
-  FLastInput := Input;
-  for LIndex := 0 to High(FWeights) do
+  with LContext do
   begin
-    FLastOutput[LIndex] := RunNode(Input, FWeights[LIndex], FBiases[LIndex]);
-    FLastFeedForward[LIndex] := FActivation.Run(FLastOutput[LIndex]);
+    FLastInput := Input;
+    for LIndex := 0 to High(FWeights) do
+    begin
+      FLastOutput[LIndex] := RunNode(Input, FWeights[LIndex], FBiases[LIndex]);
+      FLastFeedForward[LIndex] := FActivation.Run(FLastOutput[LIndex]);
+    end;
+    Result := FLastFeedForward.Flat;
   end;
-  Result := FLastFeedForward.Flat;
 end;
 
 function TDenseLayer.RunNode(const AInputs, AWeights: TArray<Single>;
@@ -118,7 +131,7 @@ procedure TDenseLayer.RunNodeBackwards(
   const AResult, Gradient: Single;
   var AWeights, AWeightGradients: TArray<Single>;
   var ABiasGradient: Single;
-  const TargetGradients: TArray<Single>);
+  const TargetGradients, LastInput: TArray<Single>);
 var
   i: Integer;
   LDerived, LDelta: Single;
@@ -128,10 +141,32 @@ begin
   for i := Low(AWeights) to High(AWeights) do
   begin
     TargetGradients[i] := TargetGradients[i] + AWeights[i] * LDelta;
-    AWeightGradients[i] := FLastInput[i] * LDelta;
+    AWeightGradients[i] := LastInput[i] * LDelta;
   end;
   ABiasGradient := LDelta;
   Optimizer(AWeights, AWeightGradients);
+end;
+
+{ TDenseLayerContext }
+
+constructor TDenseLayerContext.Create(const AInputShape, AOutputShape: TShape; ANeuronCount: Integer);
+var
+  i: Integer;
+  LInputs: Integer;
+begin
+  inherited Create;
+  SetLength(FBackPropagationBuffer, ANeuronCount);
+  SetLength(FWeightGradients, ANeuronCount);
+  SetLength(FBiasGradients, ANeuronCount);
+  FLastOutput.Reshape(AOutputShape);
+  FLastFeedForward.Reshape(AOutputShape);
+  FLastBackpropagade.Reshape(AInputShape);
+  LInputs := AInputShape.Size;
+  for i := 0  to Pred(ANeuronCount) do
+  begin
+    SetLength(FWeightGradients[i], LInputs);
+    FBackPropagationBuffer[i].Reshape([LInputs]);
+  end;
 end;
 
 end.

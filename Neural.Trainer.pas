@@ -25,7 +25,8 @@ implementation
 
 uses
   System.Math,
-  Spring.Collections;
+  Spring.Collections,
+  Neural.Layers;
 
 { TNetworkTrainer }
 
@@ -44,12 +45,14 @@ var
   LUpdateSteps: Integer;
   LIndices: IList<Integer>;
   LRandom: IEnumerable<Integer>;
+  LContext: IList<TNeuralLayerContext>;
 begin
   LUpdateSteps := Max(1, AEpochs div 100);
   LIndices := TCollections.CreateList<Integer>;
   for i := Low(AData) to High(AData) do
     LIndices.Add(i);
 
+  LContext := ANetwork.CreateContext();
   for i := 1 to AEpochs do
   begin
     LLoss := 0;
@@ -57,10 +60,10 @@ begin
     for k := Low(AData) to High(AData) do
     begin
       LIndex := LRandom.ElementAt(k);
-      LResults := ANetwork.FeedForward(AData[LIndex]);
+      LResults := ANetwork.FeedForward(AData[LIndex], LContext);
       LLoss := LLoss + FLoss.Run(AExpected[LIndex], LResults);
       LPartialDerived := FLoss.Derive(AExpected[LIndex], LResults);
-      ANetwork.Backpropagade(LPartialDerived);
+      ANetwork.Backpropagade(LPartialDerived, LContext);
     end;
     LLoss := LLoss / Length(AData);
     if ((i mod LUpdateSteps) = 0) and Assigned(FOnEpochProgression) then
@@ -75,12 +78,14 @@ var
   LLos: Single;
   LAccuracy: Single;
   LResult: TArray<Single>;
+  LContext: IList<TNeuralLayerContext>;
 begin
   LLos := 0;
   LAccuracy := 0;
+  LContext := ANetwork.CreateContext();
   for i := Low(AData) to High(AData) do
   begin
-    LResult := ANetwork.FeedForward(AData[i]);
+    LResult := ANetwork.FeedForward(AData[i], LContext);
     ANetwork.OnLayerDone := nil;
     LLos := LLos + FLoss.Run(AExpected[i], LResult);
     if (LResult[0] > LResult[1]) and (AExpected[i][0] > 0) then

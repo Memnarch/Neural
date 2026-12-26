@@ -9,26 +9,33 @@ uses
 type
   TFilter = TNums;
 
-  TConv2D = class(TNeuralLayer)
-  private
-    FKernelSize: TShape;
-    FFilterCount: Integer;
-    FFilters: TArray<TNums>;
+  TConv2DLayerContext = class(TNeuralLayerContext)
+  protected
     FFilterGradients: TArray<TNums>;
-    FBias: TArray<Single>;
     FBiasGradients: TArray<Single>;
     FActivatedGradients: TNums;
     FLastInput: TNums;
     FLastOutput: TNums;
     FLastBackpropagade: TNums;
+  public
+    constructor Create(const Input, Output, AKernelSize: TShape; AFilterCount: Integer);
+  end;
+
+  TConv2D = class(TNeuralLayer)
+  private
+    FKernelSize: TShape;
+    FFilterCount: Integer;
+    FFilters: TArray<TNums>;
+    FBias: TArray<Single>;
     procedure ApplyKernel(X, Y, Z: Integer; const Input: PNums; Target: PSingle);
     procedure DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; var AKernelGradients: TNumView; const AInput, ATargetGradients: TNums);
     procedure RaiseInvalidShape;
   public
     constructor Create(AFilters: Integer; AKernelSize: TShape; const AActivation: TActivation; const AWeightInitializer: TInitializerFunc = nil); reintroduce;
     procedure Build; override;
-    function FeedForward(const Input: TArray<Single>): TArray<Single>; override;
-    function Backpropagade(const AGradients: TArray<Single>): TArray<Single>; override;
+    function CreateContext: TNeuralLayerContext; override;
+    function FeedForward(const Input: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>; override;
+    function Backpropagade(const AGradients: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>; override;
   end;
 
 
@@ -70,7 +77,7 @@ begin
   Target[X] := FActivation.Run(LVal);
 end;
 
-function TConv2D.Backpropagade(const AGradients: TArray<Single>): TArray<Single>;
+function TConv2D.Backpropagade(const AGradients: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>;
 var
   LGradients: TNums;
   LDerivedBias, LActivated: Single;
@@ -78,57 +85,61 @@ var
   LGradientRef, LOutputRef, LActivatedRef: System.PSingle;
 
   LFilter, LFilterGradient: TNumView;
+  LContext: TConv2DLayerContext absolute AContext;
 begin
-  FLastBackpropagade.FillZero;
-  LGradients := TNums.Create(FOutputShape, AGradients);
-
-  LWidth := LGradients.Shape.Width - 1;
-  LHeight := LGradients.Shape.Height - 1;
-  for f := 0 to Pred(FFilterCount) do
+  with LContext do
   begin
-    LDerivedBias := 0;
-    for k := 0 to LHeight do
-    begin
-      LGradientRef := LGradients.Ref(0, k, f);
-      LOutputRef := FLastOutput.Ref(0, k, f);
-      LActivatedRef := FActivatedGradients.Ref(0, k, f);
-      for i := 0 to LWidth do
-      begin
-        LActivated := FActivation.Derive(LOutputRef[i]) * LGradientRef[i];
-        LActivatedRef[i] := LActivated;
-        LDerivedBias := LDerivedBias + LActivated;
-      end;
-    end;
-    FBiasGradients[f] := LDerivedBias;
-    //needed for the next stage, do it here
-    FFilterGradients[f].FillZero;
-  end;
+    FLastBackpropagade.FillZero;
+    LGradients := TNums.Create(FOutputShape, AGradients);
 
-  Optimizer(FBias, FBiasGradients);
-
-  for LIndex := 0 to Pred(FInputShape.Depth) do
-  begin
-    for f := 0 to High(FFilters) do
+    LWidth := LGradients.Shape.Width - 1;
+    LHeight := LGradients.Shape.Height - 1;
+    for f := 0 to Pred(FFilterCount) do
     begin
-      LFilter := FFilters[f].Select(LIndex);
-      LFilterGradient := FFilterGradients[f].Select(LIndex);
-      for k := 0 to Pred(LGradients.Shape.Height) do
+      LDerivedBias := 0;
+      for k := 0 to LHeight do
       begin
+        LGradientRef := LGradients.Ref(0, k, f);
+        LOutputRef := FLastOutput.Ref(0, k, f);
         LActivatedRef := FActivatedGradients.Ref(0, k, f);
-        for i := 0 to Pred(LGradients.Shape.Width) do
+        for i := 0 to LWidth do
         begin
-          LActivated :=  LActivatedRef[i];
-          if LActivated <> 0 then
-            DeriveKernel(i, k, f, LIndex, LActivated, LFilter, LFilterGradient, FLastInput, FLastBackpropagade);
+          LActivated := FActivation.Derive(LOutputRef[i]) * LGradientRef[i];
+          LActivatedRef[i] := LActivated;
+          LDerivedBias := LDerivedBias + LActivated;
+        end;
+      end;
+      FBiasGradients[f] := LDerivedBias;
+      //needed for the next stage, do it here
+      FFilterGradients[f].FillZero;
+    end;
+
+    Optimizer(FBias, FBiasGradients);
+
+    for LIndex := 0 to Pred(FInputShape.Depth) do
+    begin
+      for f := 0 to High(FFilters) do
+      begin
+        LFilter := FFilters[f].Select(LIndex);
+        LFilterGradient := FFilterGradients[f].Select(LIndex);
+        for k := 0 to Pred(LGradients.Shape.Height) do
+        begin
+          LActivatedRef := FActivatedGradients.Ref(0, k, f);
+          for i := 0 to Pred(LGradients.Shape.Width) do
+          begin
+            LActivated :=  LActivatedRef[i];
+            if LActivated <> 0 then
+              DeriveKernel(i, k, f, LIndex, LActivated, LFilter, LFilterGradient, FLastInput, FLastBackpropagade);
+          end;
         end;
       end;
     end;
+
+    for f := 0 to Pred(FFilterCount) do
+      Optimizer(FFilters[f].Flat, FFilterGradients[f].Flat);
+
+    Result := FLastBackpropagade.Flat;
   end;
-
-  for f := 0 to Pred(FFilterCount) do
-    Optimizer(FFilters[f].Flat, FFilterGradients[f].Flat);
-
-  Result := FLastBackpropagade.Flat;
 end;
 
 procedure TConv2D.Build;
@@ -139,22 +150,16 @@ begin
   if Length(FKernelSize) <> 2 then
     RaiseInvalidShape;
   SetLength(FFilters, FFilterCount);
-  SetLength(FFilterGradients, FFilterCount);
   for i := Low(FFilters) to High(FFilters) do
   begin
     FFilters[i] := FWeightInitializer(FKernelSize + [InputShape.Depth]);
-    FFilterGradients[i] := TNums.Create(FFilters[i].Shape);
   end;
   SetLength(FBias, FFilterCount);
-  SetLength(FBiasGradients, FFilterCount);
   ZeroMemory(@FBias[0], FFilterCount * SizeOf(FBias[0]));
   FOutputShape := Copy(FInputShape);
   FOutputShape[0] := FInputShape[0] - Pred(FKernelSize[0]);
   FOutputShape[1] := FInputShape[1] - Pred(FKernelSize[1]);
   FOutputShape[2] := FFilterCount;
-  FLastOutput.Reshape(FOutputShape);
-  FLastBackpropagade.Reshape(FInputShape);
-  FActivatedGradients.Reshape(FOutputShape);
 end;
 
 constructor TConv2D.Create(AFilters: Integer; AKernelSize: TShape;
@@ -163,6 +168,11 @@ begin
   inherited Create(AActivation, AWeightInitializer);
   FFilterCount := AFilters;
   FKernelSize := AKernelSize;
+end;
+
+function TConv2D.CreateContext: TNeuralLayerContext;
+begin
+  Result := TConv2DLayerContext.Create(FInputShape, FOutputShape, FKernelSize, FFilterCount);
 end;
 
 procedure TConv2D.DeriveKernel(X, Y, Z, KernelIndex: Integer; AGradient: Single; const AOrigKernel: TNumView; var AKernelGradients: TNumView; const AInput, ATargetGradients: TNums);
@@ -188,32 +198,56 @@ begin
   end;
 end;
 
-function TConv2D.FeedForward(const Input: TArray<Single>): TArray<Single>;
+function TConv2D.FeedForward(const Input: TArray<Single>; const AContext: TNeuralLayerContext): TArray<Single>;
 var
   i, k, LIndex, LWidth, LHeight, LDepth: Integer;
   LTargetRef: System.PSingle;
+  LContext: TConv2DLayerContext absolute AContext;
 begin
-  FLastOutput.FillZero;
-  FLastInput := TNums.Create(FInputShape, Input);
-  LWidth := FLastOutput.Shape.Width - 1;
-  LHeight := FLastOutput.Shape.Height - 1;
-  LDepth := FLastOutput.Shape.Depth - 1;
-  for LIndex := 0 to LDepth do
+  with LContext do
   begin
-    for k := 0 to LHeight do
+    FLastOutput.FillZero;
+    FLastInput := TNums.Create(FInputShape, Input);
+    LWidth := FLastOutput.Shape.Width - 1;
+    LHeight := FLastOutput.Shape.Height - 1;
+    LDepth := FLastOutput.Shape.Depth - 1;
+    for LIndex := 0 to LDepth do
     begin
-      LTargetRef := FLastOutput.Ref(0, k, LIndex);
-      for i := 0 to LWidth do
-          ApplyKernel(i, k, LIndex, @FLastInput, LTargetRef);
+      for k := 0 to LHeight do
+      begin
+        LTargetRef := FLastOutput.Ref(0, k, LIndex);
+        for i := 0 to LWidth do
+            ApplyKernel(i, k, LIndex, @FLastInput, LTargetRef);
+      end;
     end;
-  end;
 
-  Result := FLastOutput.Flat;
+    Result := FLastOutput.Flat;
+  end;
 end;
 
 procedure TConv2D.RaiseInvalidShape;
 begin
   raise Exception.Create('KernelShape must have 2 Dimensions');
+end;
+
+{ TConv2DLayerContext }
+
+constructor TConv2DLayerContext.Create(const Input, Output, AKernelSize: TShape; AFilterCount: Integer);
+var
+  i: Integer;
+  LFilterShape: TShape;
+begin
+  inherited Create();
+  SetLength(FFilterGradients, AFilterCount);
+  LFilterShape := AKernelSize + [Input.Depth];
+  for i := 0  to Pred(AFilterCount) do
+  begin
+    FFilterGradients[i] := TNums.Create(LFilterShape);
+  end;
+  SetLength(FBiasGradients, AFilterCount);
+  FLastOutput.Reshape(Output);
+  FLastBackpropagade.Reshape(Input);
+  FActivatedGradients.Reshape(Output);
 end;
 
 end.
